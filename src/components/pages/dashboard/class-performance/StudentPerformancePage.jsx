@@ -2,16 +2,20 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { ChevronDown, History, Loader2, Trophy } from "lucide-react";
+import { ChevronDown, Send, History, Loader2, MessageSquare, Trophy } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/store/authStore";
 import Leaderboard from "./Leaderboard";
+import StudentRequestsPanel from "./StudentRequestsPanel";
+import StudentFeedbackPanel from "./StudentFeedbackPanel";
 import { useToday } from "./useToday";
 import { dayLabel, formatMarks, formatPoints, pointsChipClass, timeLabel } from "./performance.utils";
 
 const TABS = [
   { id: "board", label: "Class ranking", icon: Trophy },
   { id: "mine", label: "My points", icon: History },
+  { id: "requests", label: "Request points", icon: Send },
+  { id: "feedback", label: "Teacher feedback", icon: MessageSquare },
 ];
 
 function Stat({ label, value, sub }) {
@@ -142,7 +146,7 @@ export default function StudentPerformancePage() {
             {meta?.section ? `Class ${meta.section.label} · ` : ""}See how you and your classmates are doing.
           </p>
         </div>
-        {meta?.teachers?.length > 0 && (
+        {tab === "board" && meta?.teachers?.length > 0 && (
           <div className="relative sm:w-60">
             <select value={teacherId} onChange={(e) => setTeacherId(e.target.value)} aria-label="Filter by teacher"
               className="w-full h-10 appearance-none rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-4 pr-9 text-sm font-bold text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary cursor-pointer">
@@ -156,7 +160,7 @@ export default function StudentPerformancePage() {
         )}
       </div>
 
-      {me && (
+      {tab === "board" && me && (
         <div className="dashboard-card grid grid-cols-3 divide-x divide-slate-100 dark:divide-slate-800">
           <Stat label="Your rank" value={`#${me.rank}`} sub={`of ${meta.classSize} students`} />
           <Stat label={`Points this ${noun}`} value={me.points} sub={me.delta ? `${formatPoints(me.delta)} vs last ${noun}` : `Same as last ${noun}`} />
@@ -165,10 +169,10 @@ export default function StudentPerformancePage() {
         </div>
       )}
 
-      <div role="tablist" aria-label="Class performance sections" className="flex p-1 rounded-full bg-slate-100 dark:bg-slate-800/80 w-full sm:w-fit">
+      <div role="tablist" aria-label="Class performance sections" className="flex p-1 rounded-full bg-slate-100 dark:bg-slate-800/80 w-full sm:w-fit overflow-x-auto">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button key={id} role="tab" type="button" aria-selected={tab === id} onClick={() => setTab(id)}
-            className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 sm:px-5 h-9 rounded-full text-xs font-bold transition-all cursor-pointer ${
+            className={`flex-1 sm:flex-none shrink-0 flex items-center justify-center gap-1.5 px-3 sm:px-5 h-9 rounded-full text-xs font-bold transition-all cursor-pointer ${
               tab === id ? "bg-white dark:bg-slate-900 text-primary shadow-sm" : "text-slate-500 dark:text-slate-400 hover:text-foreground"
             }`}>
             <Icon size={14} /> {label}
@@ -187,8 +191,12 @@ export default function StudentPerformancePage() {
           onChange={setBoard}
           highlightId={meta?.meId || null}
         />
-      ) : (
+      ) : tab === "mine" ? (
         <MyAwards />
+      ) : tab === "requests" ? (
+        <StudentRequestsPanel />
+      ) : (
+        <StudentFeedbackPanel />
       )}
     </motion.div>
   );

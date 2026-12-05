@@ -5,6 +5,7 @@ import { X, Plus, Loader2 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { api, ApiError } from "@/lib/api";
 import { SUBJECTS } from "@/store/attendance.utils";
+import GradeSectionFields from "./GradeSectionFields";
 import {
   Modal,
   ModalContent,
@@ -23,13 +24,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-const CLASS_GRADES = Array.from({ length: 12 }, (_, i) => `Class ${i + 1}`);
-const SECTION_LETTERS = ["A", "B", "C", "D", "E"];
 const ROOMS = ["R-101", "R-102", "R-103", "R-204", "R-205", "LAB-1", "LAB-2"];
 
 export default function CreateClassModal({ onClose, onCreate }) {
-  const [classNumber, setClassNumber] = useState(CLASS_GRADES[9]);
-  const [section, setSection] = useState(SECTION_LETTERS[0]);
+  const [classNumber, setClassNumber] = useState("");
+  const [section, setSection] = useState("");
+  const [existingSections, setExistingSections] = useState([]);
+  const [customSubject, setCustomSubject] = useState("");
   const [room, setRoom] = useState(ROOMS[0]);
   const [seats, setSeats] = useState("");
   const [selectedSubjects, setSelectedSubjects] = useState([]);
@@ -40,18 +41,19 @@ export default function CreateClassModal({ onClose, onCreate }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  const selectedTeacher = teachers.find((t) => t._id === classTeacherId);
+  const selectedTeacherName = selectedTeacher ? `${selectedTeacher.firstName} ${selectedTeacher.lastName}`.trim() : "";
+
   const maxSubjects = 16;
   const remaining = maxSubjects - selectedSubjects.length;
 
   useEffect(() => {
     let cancelled = false;
-    api
-      .getTeachers({ limit: 200 })
-      .then((res) => {
+    Promise.all([api.getAllTeachers(), api.getAllSections().catch(() => [])])
+      .then(([list, secs]) => {
         if (cancelled) return;
-        const list = res.data?.teachers || [];
         setTeachers(list);
-        if (list.length > 0) setClassTeacherId(list[0]._id);
+        setExistingSections(secs);
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof ApiError ? err.message : "Failed to load teachers.");
@@ -70,10 +72,20 @@ export default function CreateClassModal({ onClose, onCreate }) {
     }
   };
 
+  const addCustomSubject = () => {
+    const name = customSubject.trim().replace(/\s+/g, " ");
+    if (!name) return;
+    const dup = selectedSubjects.find((x) => x.toLowerCase() === name.toLowerCase());
+    if (!dup && selectedSubjects.length < maxSubjects) setSelectedSubjects([...selectedSubjects, name]);
+    setCustomSubject("");
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!classNumber) return setError("Choose a class, or add a new one.");
+    if (!section) return setError("Choose a section.");
     if (!classTeacherId) {
-      setError("Select a class teacher — create a Teacher first if none exist.");
+      setError(teachers.length === 0 ? "No teachers found. Add a teacher first." : "Select a class teacher.");
       return;
     }
 
@@ -104,39 +116,13 @@ export default function CreateClassModal({ onClose, onCreate }) {
         </ModalHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <Label>Class grade</Label>
-              <Select value={classNumber} onValueChange={setClassNumber}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Class grade" />
-                </SelectTrigger>
-                <SelectContent>
-                  {CLASS_GRADES.map((g) => (
-                    <SelectItem key={g} value={g}>
-                      {g}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Section</Label>
-              <Select value={section} onValueChange={setSection}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Section" />
-                </SelectTrigger>
-                <SelectContent>
-                  {SECTION_LETTERS.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      Section {s}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+          <GradeSectionFields
+            grade={classNumber}
+            section={section}
+            onGradeChange={setClassNumber}
+            onSectionChange={setSection}
+            existingSections={existingSections}
+          />
 
           <div className="space-y-1.5">
             <Label>Class teacher</Label>
@@ -145,8 +131,10 @@ export default function CreateClassModal({ onClose, onCreate }) {
               onValueChange={setClassTeacherId}
               disabled={loadingTeachers || teachers.length === 0}
             >
-              <SelectTrigger>
-                <SelectValue placeholder={loadingTeachers ? "Loading..." : "Select teacher"} />
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder={loadingTeachers ? "Loading..." : teachers.length === 0 ? "No teachers found" : "Select teacher"}>
+                  {selectedTeacherName || undefined}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 {teachers.map((t) => (
@@ -162,7 +150,7 @@ export default function CreateClassModal({ onClose, onCreate }) {
             <div className="space-y-1.5">
               <Label>Room number</Label>
               <Select value={room} onValueChange={setRoom}>
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue placeholder="Select room" />
                 </SelectTrigger>
                 <SelectContent>
@@ -219,6 +207,20 @@ export default function CreateClassModal({ onClose, onCreate }) {
             <p className="text-[11px] text-slate-400 mb-2">
               Click to add · {remaining} more subject{remaining === 1 ? "" : "s"} allowed
             </p>
+
+            <div className="flex gap-1.5 mb-2">
+              <Input
+                value={customSubject}
+                onChange={(e) => setCustomSubject(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustomSubject(); } }}
+                maxLength={40}
+                placeholder="Add your own subject (e.g. Data Structures)"
+                aria-label="Custom subject"
+              />
+              <Button type="button" variant="outline" size="sm" onClick={addCustomSubject} disabled={!customSubject.trim() || remaining === 0}>
+                Add
+              </Button>
+            </div>
 
             <div className="flex flex-wrap gap-2">
               {SUBJECTS.filter((s) => !selectedSubjects.includes(s)).map((subject) => (

@@ -168,6 +168,26 @@ export const api = {
     request("/api/school/teachers", { method: "POST", body: payload }),
   getTeachers: (params) =>
     request("/api/school/teachers", { query: params || {} }),
+  // Every teacher in the school (the list endpoint is paginated, max 100 per page).
+  getAllTeachers: async () => {
+    const out = [];
+    for (let page = 1; page <= 50; page++) {
+      const res = await request("/api/school/teachers", { query: { page, limit: 100 } });
+      out.push(...(res.data?.items || []));
+      if (page >= (res.data?.totalPages || 1)) break;
+    }
+    return out;
+  },
+  // Every section in the school (paginated, max 100 per page).
+  getAllSections: async () => {
+    const out = [];
+    for (let page = 1; page <= 50; page++) {
+      const res = await request("/api/school/sections", { query: { page, limit: 100 } });
+      out.push(...(res.data?.sections || []));
+      if (page >= (res.data?.pagination?.pages || 1)) break;
+    }
+    return out;
+  },
   updateTeacher: (slug, patch) =>
     request(`/api/school/teachers/${slug}`, { method: "PATCH", body: patch }),
   deleteTeacher: (slug) =>
@@ -448,4 +468,30 @@ export const api = {
     request("/api/class-performance/student/overview", { query: params }),
   getMyPerformanceHistory: (params) =>
     request("/api/class-performance/student/history", { query: params }),
+
+  // --- Class Performance: points requests ---
+  getMyPerformanceRequestOptions: () => request("/api/class-performance/student/request-options"),
+  createPerformanceRequest: (payload) =>
+    request("/api/class-performance/student/requests", { method: "POST", body: payload }),
+  getMyPerformanceRequests: (params) =>
+    request("/api/class-performance/student/requests", { query: params }),
+  cancelPerformanceRequest: (id) =>
+    request(`/api/class-performance/student/requests/${id}/cancel`, { method: "POST" }),
+  getTeacherPerformanceRequests: (params) =>
+    request("/api/class-performance/teacher/requests", { query: params }),
+  getPerformancePendingCount: () =>
+    request("/api/class-performance/teacher/requests/pending-count"),
+  approvePerformanceRequest: (id, payload) =>
+    request(`/api/class-performance/teacher/requests/${id}/approve`, { method: "POST", body: payload || {} }),
+  rejectPerformanceRequest: (id, payload) =>
+    request(`/api/class-performance/teacher/requests/${id}/reject`, { method: "POST", body: payload || {} }),
+
+  // --- Teacher feedback ---
+  getFeedbackOptions: () => request("/api/teacher-feedback/student/options"),
+  submitTeacherFeedback: (payload) =>
+    request("/api/teacher-feedback/student", { method: "PUT", body: payload }),
+  getMyTeacherFeedbackSummary: () => request("/api/teacher-feedback/teacher/summary"),
+  getSchoolFeedbackOverview: () => request("/api/teacher-feedback/school/overview"),
+  getSchoolTeacherFeedback: (teacherId, params) =>
+    request(`/api/teacher-feedback/school/teachers/${teacherId}`, { query: params }),
 };

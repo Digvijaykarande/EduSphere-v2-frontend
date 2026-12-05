@@ -5,6 +5,7 @@ import { X, UserPlus, ChevronDown, Check, Plus, Loader2 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { api, ApiError } from "@/lib/api";
 import { SUBJECTS } from "@/store/attendance.utils";
+import GradeSectionFields from "./GradeSectionFields";
 
 /* Compact select dropdown — same pattern used in CreateClassModal */
 function SelectField({ label, value, displayValue, options, onChange, renderOption, disabled }) {
@@ -73,9 +74,6 @@ function SelectField({ label, value, displayValue, options, onChange, renderOpti
   );
 }
 
-const CLASS_GRADES = Array.from({ length: 12 }, (_, i) => `Class ${i + 1}`);
-const SECTION_LETTERS = ["A", "B", "C", "D", "E"];
-
 export default function AllocateTeacherModal({ onClose, onAllocate }) {
   const [teachers, setTeachers] = useState([]);
   const [sections, setSections] = useState([]);
@@ -84,8 +82,10 @@ export default function AllocateTeacherModal({ onClose, onAllocate }) {
 
   const [teacherId, setTeacherId] = useState("");
   const [sectionId, setSectionId] = useState(""); // "" or "__new__" or a real Section._id
-  const [newGradeClass, setNewGradeClass] = useState(CLASS_GRADES[9]);
-  const [newSectionLetter, setNewSectionLetter] = useState(SECTION_LETTERS[0]);
+  const [newGradeClass, setNewGradeClass] = useState("");
+  const [newSectionLetter, setNewSectionLetter] = useState("");
+  const [customSubjects, setCustomSubjects] = useState([]);
+  const [customSubjectDraft, setCustomSubjectDraft] = useState("");
 
   const [pendingSubjects, setPendingSubjects] = useState([]);
   const [assignments, setAssignments] = useState([]); // [{ sectionId, sectionLabel, subject }]
@@ -100,13 +100,13 @@ export default function AllocateTeacherModal({ onClose, onAllocate }) {
       setLoading(true);
       setLoadError("");
       try {
-        const [teachersRes, sectionsRes] = await Promise.all([
-          api.getTeachers({ limit: 200 }),
-          api.getSections({ limit: 200 }),
+        const [teacherList, sectionList] = await Promise.all([
+          api.getAllTeachers(),
+          api.getAllSections(),
         ]);
         if (cancelled) return;
-        setTeachers(teachersRes.data?.teachers || []);
-        setSections(sectionsRes.data?.sections || []);
+        setTeachers(teacherList);
+        setSections(sectionList);
       } catch (err) {
         if (!cancelled) {
           setLoadError(err instanceof ApiError ? err.message : "Failed to load teachers/sections.");
@@ -131,10 +131,9 @@ export default function AllocateTeacherModal({ onClose, onAllocate }) {
   );
 
   const sectionOptions = useMemo(() => {
-    const existing = sections.map((s) => ({
-      value: s._id,
-      label: `${s.gradeClass} - ${s.section}`,
-    }));
+    const existing = sections
+      .map((s) => ({ value: s._id, label: `${s.gradeClass} - ${s.section}` }))
+      .sort((x, y) => x.label.localeCompare(y.label, undefined, { numeric: true, sensitivity: "base" }));
     return [...existing, { value: "__new__", label: "+ Create new section" }];
   }, [sections]);
 
@@ -142,8 +141,9 @@ export default function AllocateTeacherModal({ onClose, onAllocate }) {
   const selectedSection = sections.find((s) => s._id === sectionId);
   const isCreatingNewSection = sectionId === "__new__";
 
+  const newSectionReady = !!newGradeClass && !!newSectionLetter;
   const currentSectionLabel = isCreatingNewSection
-    ? `${newGradeClass} - Section ${newSectionLetter}`
+    ? newSectionReady ? `${newGradeClass} - Section ${newSectionLetter}` : ""
     : selectedSection
     ? `${selectedSection.gradeClass} - ${selectedSection.section}`
     : "";
@@ -162,11 +162,18 @@ export default function AllocateTeacherModal({ onClose, onAllocate }) {
   async function resolveSectionId() {
     if (!isCreatingNewSection) return sectionId;
 
+    // The chosen class + section may already exist: reuse it instead of failing on a duplicate.
+    const sectionName = `Section ${newSectionLetter}`;
+    const existing = sections.find(
+      (s) => s.gradeClass.toLowerCase() === newGradeClass.toLowerCase() && s.section.toLowerCase() === sectionName.toLowerCase()
+    );
+    if (existing) return existing._id;
+
     setCreatingSection(true);
     try {
       const res = await api.createSection({
         gradeClass: newGradeClass,
-        section: `Section ${newSectionLetter}`,
+        section: sectionName,
         classTeacherId: teacherId,
       });
       const created = res.data?.section;
@@ -178,8 +185,19 @@ export default function AllocateTeacherModal({ onClose, onAllocate }) {
     }
   }
 
+  const addCustomSubject = () => {
+    const name = customSubjectDraft.trim().replace(/\s+/g, " ");
+    if (!name) return;
+    const known = [...SUBJECTS, ...customSubjects].find((x) => x.toLowerCase() === name.toLowerCase());
+    if (!known) setCustomSubjects((prev) => [...prev, name]);
+    const finalName = known || name;
+    setPendingSubjects((prev) => (prev.includes(finalName) ? prev : [...prev, finalName]));
+    setCustomSubjectDraft("");
+  };
+
   const addAssignment = async () => {
     if (!teacherId || !sectionId || pendingSubjects.length === 0) return;
+    if (isCreatingNewSection && !newSectionReady) return;
     setSubmitError("");
     try {
       const resolvedSectionId = await resolveSectionId();
@@ -263,7 +281,7 @@ export default function AllocateTeacherModal({ onClose, onAllocate }) {
             <SelectField
               label="Teacher"
               value={teacherId}
-              displayValue={selectedTeacher ? `${selectedTeacher.firstName} ${selectedTeacher.lastName}` : "Select a teacher"}
+              displayValue={selectedTeacher ? `${selectedTeacher.firstName} ${selectedTeacher.lastName}` : teachers.length === 0 ? "No teachers found" : "Select a teacher"}
               options={teacherOptions}
               onChange={(v) => setTeacherId(v)}
             />
@@ -285,32 +303,27 @@ export default function AllocateTeacherModal({ onClose, onAllocate }) {
               />
 
               {isCreatingNewSection && (
-                <div className="grid grid-cols-2 gap-4 mt-3">
-                  <SelectField
-                    label="Class grade"
-                    value={newGradeClass}
-                    displayValue={newGradeClass}
-                    options={CLASS_GRADES.map((g) => ({ value: g, label: g }))}
-                    onChange={setNewGradeClass}
-                  />
-                  <SelectField
-                    label="Section"
-                    value={newSectionLetter}
-                    displayValue={`Section ${newSectionLetter}`}
-                    options={SECTION_LETTERS.map((s) => ({ value: s, label: `Section ${s}` }))}
-                    onChange={setNewSectionLetter}
+                <div className="mt-3">
+                  <GradeSectionFields
+                    grade={newGradeClass}
+                    section={newSectionLetter}
+                    onGradeChange={setNewGradeClass}
+                    onSectionChange={setNewSectionLetter}
+                    existingSections={sections}
                   />
                 </div>
               )}
 
               <p className="text-[11px] text-slate-400 mb-2 mt-3">
-                {sectionId
-                  ? `Click subjects to teach for ${currentSectionLabel}, then add`
-                  : "Select a section first"}
+                {!sectionId
+                  ? "Select a section first"
+                  : isCreatingNewSection && !newSectionReady
+                  ? "Choose the class and section above"
+                  : `Click subjects to teach for ${currentSectionLabel}, then add`}
               </p>
 
               <div className="flex flex-wrap gap-2 mb-3">
-                {SUBJECTS.map((subject) => {
+                {[...SUBJECTS, ...customSubjects].map((subject) => {
                   const selected = pendingSubjects.includes(subject);
                   return (
                     <button
@@ -330,10 +343,25 @@ export default function AllocateTeacherModal({ onClose, onAllocate }) {
                 })}
               </div>
 
+              <div className="flex gap-1.5 mb-3">
+                <input
+                  value={customSubjectDraft}
+                  maxLength={40}
+                  disabled={!sectionId || !teacherId}
+                  onChange={(e) => setCustomSubjectDraft(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustomSubject(); } }}
+                  placeholder="Add your own subject (e.g. Data Structures)"
+                  aria-label="Custom subject"
+                  className="flex-1 min-w-0 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+                />
+                <button type="button" onClick={addCustomSubject} disabled={!customSubjectDraft.trim() || !sectionId || !teacherId}
+                  className="px-3 rounded-xl border border-primary/30 text-primary text-xs font-bold hover:bg-primary/5 disabled:opacity-40 disabled:pointer-events-none">Add</button>
+              </div>
+
               <button
                 type="button"
                 onClick={addAssignment}
-                disabled={!teacherId || !sectionId || pendingSubjects.length === 0 || creatingSection}
+                disabled={!teacherId || !sectionId || pendingSubjects.length === 0 || creatingSection || (isCreatingNewSection && !newSectionReady)}
                 className="w-full text-xs font-bold text-primary border border-primary/30 hover:bg-primary/5 rounded-lg py-2 transition-colors disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center gap-1.5"
               >
                 {creatingSection ? (

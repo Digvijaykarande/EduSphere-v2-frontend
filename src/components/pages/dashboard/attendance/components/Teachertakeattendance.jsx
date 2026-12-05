@@ -117,7 +117,11 @@ export default function TeacherTakeAttendance() {
   // attendance % computed server-side (Attendance.service.computeOverallAttendancePct),
   // not mock data — SeatGrid's tooltip and any future warning-threshold UI
   // can rely on it being accurate.
-  const studentsForGrid = roster.map((r) => ({
+  const studentsForGrid = [...roster]
+    .sort((a, b) =>
+      String(a.rollNumber ?? "").localeCompare(String(b.rollNumber ?? ""), undefined, { numeric: true })
+    )
+    .map((r) => ({
     id: r.studentId,
     rollNo: r.rollNumber,
     name: r.name,

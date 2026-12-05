@@ -20,7 +20,8 @@ import {
   BookOpen,
   X,
   Database,
-  Trophy
+  Trophy,
+  MessageSquare
 } from "lucide-react";
 
 // Add allowedRoles: ['admin', 'school', 'teacher', 'student']
@@ -54,6 +55,12 @@ const navItems = [
     href: "/dashboard/class-performance", 
     icon: Trophy, 
     allowedRoles: ["teacher", "student"] // Teacher awards points; students see the class ranking
+  },
+  { 
+    label: "Teacher Feedback", 
+    href: "/dashboard/teacher-feedback", 
+    icon: MessageSquare, 
+    allowedRoles: ["school"] // Principal-only: student feedback about teachers
   },
   { 
     label: "Exams", 

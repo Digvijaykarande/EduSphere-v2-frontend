@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   AlertCircle, ChevronDown, History, ListChecks, Loader2, RefreshCw, SlidersHorizontal,
-  Star, Trophy, Undo2, Users, X,
+  Inbox, MessageSquare, Star, Trophy, Undo2, Users, X,
 } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/store/authStore";
@@ -14,6 +14,8 @@ import HistoryPanel from "./HistoryPanel";
 import PointPickerModal from "./PointPickerModal";
 import ExportToGradebookModal from "./ExportToGradebookModal";
 import ScoringSetup from "./ScoringSetup";
+import TeacherRequestsPanel from "./TeacherRequestsPanel";
+import TeacherFeedbackPanel from "./TeacherFeedbackPanel";
 import { usePerformanceData } from "./usePerformanceData";
 import { useToday } from "./useToday";
 import {
@@ -24,6 +26,8 @@ const TABS = [
   { id: "score", label: "Score", icon: ListChecks },
   { id: "leaderboard", label: "Leaderboard", icon: Trophy },
   { id: "history", label: "History", icon: History },
+  { id: "requests", label: "Requests", icon: Inbox },
+  { id: "feedback", label: "Feedback", icon: MessageSquare },
   { id: "setup", label: "Setup", icon: SlidersHorizontal },
 ];
 
@@ -72,6 +76,7 @@ export default function ClassPerformancePage() {
   // Bumped after any change: summaryKey refreshes stats + leaderboard, historyKey reloads History.
   const [summaryKey, setSummaryKey] = useState(0);
   const [historyKey, setHistoryKey] = useState(0);
+  const [pendingRequests, setPendingRequests] = useState(0);
   const refreshAll = useCallback(() => { setSummaryKey((k) => k + 1); setHistoryKey((k) => k + 1); }, []);
 
   const today = useToday(); // local midnight; changes when the day rolls over
@@ -110,6 +115,15 @@ export default function ClassPerformancePage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     loadSections();
   }, [loadSections]);
+
+  // Badge on the Requests tab.
+  useEffect(() => {
+    let cancelled = false;
+    api.getPerformancePendingCount()
+      .then((r) => { if (!cancelled) setPendingRequests(r?.data?.pending || 0); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   /* ---- roster for the selected section ---- */
   // The roster is tagged with the request it belongs to, so a previous class's
@@ -304,7 +318,7 @@ export default function ClassPerformancePage() {
     );
   }
 
-  const needsClass = tab !== "setup";
+  const needsClass = !["setup", "requests", "feedback"].includes(tab);
 
   return (
     <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }}
@@ -315,7 +329,7 @@ export default function ClassPerformancePage() {
           <h1 className="text-2xl font-display font-bold text-foreground tracking-tight">Class Performance</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Recognise effort in class and track rankings.</p>
         </div>
-        {sections.length > 0 && (
+        {sections.length > 0 && needsClass && (
           <div className="relative sm:w-52">
             <select value={sectionId} onChange={(e) => changeSection(e.target.value)} aria-label="Select class"
               className="w-full h-10 appearance-none rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-4 pr-9 text-sm font-bold text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary cursor-pointer">
@@ -343,12 +357,17 @@ export default function ClassPerformancePage() {
                   tab === id ? "bg-white dark:bg-slate-900 text-primary shadow-sm" : "text-slate-500 dark:text-slate-400 hover:text-foreground"
                 }`}>
                 <Icon size={14} /> {label}
+                {id === "requests" && pendingRequests > 0 && (
+                  <span aria-label={`${pendingRequests} pending`} className="min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+                    {pendingRequests > 99 ? "99+" : pendingRequests}
+                  </span>
+                )}
               </button>
             ))}
           </div>
 
           <div role="tabpanel" id={`cp-panel-${tab}`} aria-labelledby={`cp-tab-${tab}`} className="space-y-3">
-            {!needsClass ? (
+            {tab === "setup" ? (
               <ScoringSetup
                 categories={categories}
                 settings={settings}
@@ -356,6 +375,14 @@ export default function ClassPerformancePage() {
                 onDeleteCategory={deleteCategory}
                 onSaveSettings={saveSettings}
               />
+            ) : tab === "requests" ? (
+              <TeacherRequestsPanel
+                onChanged={refreshAll}
+                onPendingChange={setPendingRequests}
+                onNotify={(m) => pushToast(m)}
+              />
+            ) : tab === "feedback" ? (
+              <TeacherFeedbackPanel />
             ) : sections.length === 0 ? (
               <div className="dashboard-card py-14 px-6 text-center">
                 <Users className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600 mb-2" />
