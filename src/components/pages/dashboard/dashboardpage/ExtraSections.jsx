@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   CheckCircle2,
   BookOpen,
-  Wallet,
   UserPlus,
   GraduationCap,
   Layers,
@@ -24,7 +23,6 @@ import {
   usePagedItems,
   CardPagination,
 } from "./SharedUI";
-import { formatINRCompact } from "./helpers";
 
 /* ---------------------------- GoalRing ---------------------------- */
 
@@ -167,14 +165,6 @@ function buildActivityItems({ isStudent, isTeacher, data }) {
         time: a.dueDate ? new Date(a.dueDate) : null,
       });
     });
-    if (data.fee?.pendingAmount > 0) {
-      items.push({
-        icon: Wallet,
-        tone: "orange",
-        title: `Fee payment pending`,
-        time: data.fee.dueDate ? new Date(data.fee.dueDate) : null,
-      });
-    }
   } else if (isTeacher) {
     (data.summaries || []).slice(0, 6).forEach((s) => {
       const marked = s.total > 0;
@@ -372,7 +362,9 @@ export function FocusPanel({
 
   // Principal
   const s = data?.schoolStats;
-  const f = data?.feeStats;
+  const markedPct = s?.totalTeachers
+    ? Math.round(((s.teachersMarkedToday || 0) / s.totalTeachers) * 100)
+    : 0;
 
   return (
     <Card className="shadow-sm h-full">
@@ -389,10 +381,10 @@ export function FocusPanel({
         />
         <div className="h-px bg-slate-100 dark:bg-slate-800" />
         <GoalRing
-          label="Fee collection"
-          pct={f?.collectionRate ?? 0}
+          label="Teachers marked today"
+          pct={markedPct}
           tone="orange"
-          sub="Of total billed"
+          sub="Attendance submitted"
           compareTo={100}
         />
         {/* <div className="flex items-center gap-2 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-3 py-2.5">
@@ -409,21 +401,15 @@ export function FocusPanel({
 /* ---------------------------- NeedsAttention (Principal) ---------------------------- */
 //
 // Fills the slot next to ActivityFeed on the principal overview. Surfaces
-// the two things a principal actually needs to act on today: sections
-// with unmarked attendance, and students overdue on fees — both derived
-// from data already fetched by useDashboardData (schoolStats/feeStats),
+// the things a principal needs to act on today (e.g. teachers who have not
+// marked attendance) — derived from data already fetched by useDashboardData,
 // no new API calls.
 
 export function NeedsAttention({ data = {} }) {
   const s = data.schoolStats;
-  const f = data.feeStats;
-
   const unmarkedTeachers = s
     ? Math.max(0, (s.totalTeachers || 0) - (s.teachersMarkedToday || 0))
     : null;
-  const pendingStudents = f?.statusBreakdown?.Pending ?? null;
-  const collectionRate = f?.collectionRate;
-
   const rows = [
     {
       icon: ClipboardCheck,
@@ -436,16 +422,6 @@ export function NeedsAttention({ data = {} }) {
           : "All teachers marked today"
         : "No data",
     },
-    {
-      icon: Wallet,
-      tone: pendingStudents > 0 ? "amber" : "green",
-      title: "Fee follow-ups",
-      value: pendingStudents != null ? String(pendingStudents) : "—",
-      note:
-        pendingStudents != null
-          ? `student${pendingStudents === 1 ? "" : "s"} with pending payments`
-          : "No data",
-    },
   ];
 
   return (
@@ -454,7 +430,7 @@ export function NeedsAttention({ data = {} }) {
         className="h-1 w-full"
         style={{
           backgroundColor:
-            unmarkedTeachers > 0 || pendingStudents > 0 ? "#F59E0B" : "#10B981",
+            unmarkedTeachers > 0 ? "#F59E0B" : "#10B981",
         }}
       />
       <CardHeader className="pb-1">
@@ -491,69 +467,6 @@ export function NeedsAttention({ data = {} }) {
             </div>
           );
         })}
-      </CardContent>
-    </Card>
-  );
-}
-
-/* ---------------------------- FeeMiniCard (Student) ---------------------------- */
-//
-// Compact fee-status module for the student overview. Reuses data.fee,
-// already fetched by useDashboardData — no new API calls. Sits alongside
-// HomeworkProgress and the compacted ActivityFeed to fill out the row.
-
-export function FeeMiniCard({ data = {} }) {
-  const fee = data.fee;
-  const pending = Number(fee?.pendingAmount || 0);
-  const dueDate = fee?.dueDate ? new Date(fee.dueDate) : null;
-  const overdue = dueDate ? dueDate.getTime() < Date.now() : false;
-  const clear = fee && pending <= 0;
-
-  return (
-    <Card className="report-card shadow-sm h-full">
-      <CardHeader className="pb-2">
-        <PanelHeader
-          title="My fees"
-          subtitle="Current academic year"
-          href="/dashboard/fees"
-          action="Open"
-        />
-      </CardHeader>
-      <CardContent className="pt-0">
-        {!fee ? (
-          <EmptyRow>No fee record found.</EmptyRow>
-        ) : clear ? (
-          <div className="flex items-center gap-3 rounded-xl border border-emerald-100 dark:border-emerald-500/20 bg-emerald-50/60 dark:bg-emerald-500/10 px-3.5 py-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 size={16} />
-            </span>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                All fees paid
-              </p>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500">
-                Nothing pending this year
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div className="flex items-center gap-3 rounded-xl border border-amber-100 dark:border-amber-500/20 bg-amber-50/60 dark:bg-amber-500/10 px-3.5 py-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400">
-              <Wallet size={16} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-mono font-semibold text-amber-600 dark:text-amber-400">
-                {formatINRCompact(pending)}
-              </p>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
-                {overdue ? "Overdue" : "Pending"}
-                {dueDate
-                  ? ` · due ${dueDate.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`
-                  : ""}
-              </p>
-            </div>
-          </div>
-        )}
       </CardContent>
     </Card>
   );

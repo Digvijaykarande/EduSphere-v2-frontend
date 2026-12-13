@@ -11,8 +11,6 @@ import {
   GraduationCap,
   CalendarCheck,
   FileText,
-  CreditCard,
-  HelpCircle,
   Calendar,
   LogOut,
   PanelLeftClose,
@@ -21,7 +19,12 @@ import {
   X,
   Database,
   Trophy,
-  MessageSquare
+  MessageSquare,
+  Building2,
+  Users,
+  ShieldCheck,
+  ScrollText,
+  Settings,
 } from "lucide-react";
 
 // Add allowedRoles: ['admin', 'school', 'teacher', 'student']
@@ -40,52 +43,54 @@ const navItems = [
   },
   { 
     label: "Attendance", 
-    href: "/dashboard/attendance", 
+    href: "/dashboard/attendance",
+    module: "attendance", 
     icon: CalendarCheck, 
     allowedRoles: ["admin", "school", "teacher", "student"] 
   },
   { 
     label: "Academics", 
-    href: "/dashboard/academics", 
+    href: "/dashboard/academics",
+    module: "academics", 
     icon: GraduationCap, 
     allowedRoles: ["admin", "school", "teacher", "student"] 
   },
   { 
     label: "Class Performance", 
-    href: "/dashboard/class-performance", 
+    href: "/dashboard/class-performance",
+    module: "classPerformance", 
     icon: Trophy, 
     allowedRoles: ["teacher", "student"] // Teacher awards points; students see the class ranking
   },
   { 
     label: "Teacher Feedback", 
-    href: "/dashboard/teacher-feedback", 
+    href: "/dashboard/teacher-feedback",
+    module: "teacherFeedback", 
     icon: MessageSquare, 
     allowedRoles: ["school"] // Principal-only: student feedback about teachers
   },
   { 
     label: "Exams", 
-    href: "/dashboard/exams", 
+    href: "/dashboard/exams",
+    module: "exams", 
     icon: FileText, 
     allowedRoles: ["admin", "school", "teacher", "student"] 
   },
   { 
-    label: "Fees", 
-    href: "/dashboard/fees", 
-    icon: CreditCard, 
-    allowedRoles: ["admin", "school", "teacher", "student"] 
-  },
-  { 
     label: "Events", 
-    href: "/dashboard/events", 
+    href: "/dashboard/events",
+    module: "events", 
     icon: Calendar, 
     allowedRoles: ["admin", "school", "teacher", "student"] 
   },
-  { 
-    label: "Support", 
-    href: "/dashboard/support", 
-    icon: HelpCircle, 
-    allowedRoles: ["admin", "school", "teacher", "student"] 
-  }
+
+  // ---- Platform admin (super_admin) ----
+  { label: "Overview", href: "/dashboard", icon: LayoutDashboard, allowedRoles: ["super_admin"] },
+  { label: "Institutions", href: "/dashboard/admin/schools", icon: Building2, allowedRoles: ["super_admin"] },
+  { label: "Users", href: "/dashboard/admin/users", icon: Users, allowedRoles: ["super_admin"] },
+  { label: "Platform Admins", href: "/dashboard/admin/admins", icon: ShieldCheck, allowedRoles: ["super_admin"] },
+  { label: "Audit Log", href: "/dashboard/admin/audit", icon: ScrollText, allowedRoles: ["super_admin"] },
+  { label: "Platform Settings", href: "/dashboard/admin/settings", icon: Settings, allowedRoles: ["super_admin"] },
 ];
 
 function NavRow({ item, isActive, isOpen, onNavigate }) {
@@ -128,7 +133,10 @@ function NavList({ pathname, isOpen, onNavigate, items }) {
         <NavRow
           key={item.href}
           item={item}
-          isActive={pathname === item.href}
+          isActive={
+            pathname === item.href ||
+            (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`))
+          }
           isOpen={isOpen}
           onNavigate={onNavigate}
         />
@@ -168,8 +176,14 @@ export default function Sidebar() {
   // Filter items according to the user's role
   const visibleNavItems = useMemo(() => {
     if (!userRole) return [];
-    return navItems.filter((item) => item.allowedRoles.includes(userRole));
-  }, [userRole]);
+    // Hide modules the platform admin has switched off for this institution.
+    const modules = user?.school?.modules;
+    return navItems.filter(
+      (item) =>
+        item.allowedRoles.includes(userRole) &&
+        !(item.module && modules && modules[item.module] === false)
+    );
+  }, [userRole, user?.school?.modules]);
 
   const handleSignOut = () => {
     logout?.();

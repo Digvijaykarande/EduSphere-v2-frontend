@@ -1,4 +1,6 @@
-const API_BASE_URL = "https://edusphere-v2-backend.onrender.com";
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL || "https://edusphere-v2-backend.onrender.com"
+).replace(/\/+$/, "");
 
 export class ApiError extends Error {
   constructor(message, status, data) {
@@ -7,6 +9,19 @@ export class ApiError extends Error {
     this.status = status; // 0 = network/connection error
     this.data = data; // raw parsed body, useful for field-level errors
   }
+}
+
+// Single-flight token refresh: when several requests hit an expired access
+// token at once they must share ONE refresh call. The backend rotates refresh
+// tokens and treats reuse as theft, so parallel refreshes would log the user out.
+let refreshInFlight = null;
+function refreshOnce() {
+  if (!refreshInFlight) {
+    refreshInFlight = api.refresh().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
 }
 
 async function request(
@@ -60,7 +75,7 @@ async function request(
   if (!response.ok) {
     if (response.status === 401 && !endpoint.startsWith("/api/auth/")) {
       try {
-        await api.refresh();
+        await refreshOnce();
         const retryRes = await fetch(url, config);
         const retryText = await retryRes.text();
         let retryJson = null;
@@ -397,38 +412,6 @@ export const api = {
   deleteDiaryEntry: (id) =>
     request(`/api/student/diary/${id}`, { method: "DELETE" }),
 
-  // --- Fees: Principal / Teacher (school-scoped) ---
-  getSchoolFeeClasses: () => request("/api/school/fees/classes"),
-  getFeeStructures: (params) =>
-    request("/api/school/fees/structures", { query: params || {} }),
-  upsertFeeStructure: (payload) =>
-    request("/api/school/fees/structures", { method: "POST", body: payload }),
-  bulkAssignFee: (payload) =>
-    request("/api/school/fees/structures/assign-bulk", {
-      method: "POST",
-      body: payload,
-    }),
-  getSchoolFeeStudents: (params) =>
-    request("/api/school/fees/students", { query: params || {} }),
-  getSchoolFeeStats: (params) =>
-    request("/api/school/fees/stats", { query: params || {} }),
-  getStudentFeeDetail: (slug, params) =>
-    request(`/api/school/fees/students/${slug}`, { query: params || {} }),
-  assignStudentFee: (slug, payload) =>
-    request(`/api/school/fees/students/${slug}/assign`, {
-      method: "POST",
-      body: payload,
-    }),
-  recordStudentPayment: (slug, payload) =>
-    request(`/api/school/fees/students/${slug}/payments`, {
-      method: "POST",
-      body: payload,
-    }),
-
-  // --- Fees: Student self-service ---
-  getMyFee: (params) => request("/api/student/fees/me", { query: params || {} }),
-  getMyFeePayments: () => request("/api/student/fees/me/payments"),
-
   // --- Class Performance ---
   // Teacher
   getPerformanceSetup: () => request("/api/class-performance/teacher/setup"),
@@ -494,4 +477,35 @@ export const api = {
   getSchoolFeedbackOverview: () => request("/api/teacher-feedback/school/overview"),
   getSchoolTeacherFeedback: (teacherId, params) =>
     request(`/api/teacher-feedback/school/teachers/${teacherId}`, { query: params }),
+
+  // --- Public platform config (no auth) ---
+  getPublicConfig: () => request("/api/public/config"),
+
+  // --- Platform admin (SUPER_ADMIN only) ---
+  getAdminCatalog: () => request("/api/admin/catalog"),
+  getAdminOverview: () => request("/api/admin/overview"),
+  getAdminSchools: (params) => request("/api/admin/schools", { query: params }),
+  getAdminSchool: (slug) => request(`/api/admin/schools/${slug}`),
+  createAdminSchool: (payload) => request("/api/admin/schools", { method: "POST", body: payload }),
+  updateAdminSchool: (slug, payload) =>
+    request(`/api/admin/schools/${slug}`, { method: "PATCH", body: payload }),
+  setAdminSchoolStatus: (slug, payload) =>
+    request(`/api/admin/schools/${slug}/status`, { method: "POST", body: payload }),
+  deleteAdminSchool: (slug, payload) =>
+    request(`/api/admin/schools/${slug}`, { method: "DELETE", body: payload }),
+  resetAdminPrincipalPassword: (slug) =>
+    request(`/api/admin/schools/${slug}/principal/reset-password`, { method: "POST" }),
+  updateAdminPrincipal: (slug, payload) =>
+    request(`/api/admin/schools/${slug}/principal`, { method: "PATCH", body: payload }),
+  getAdminUsers: (params) => request("/api/admin/users", { query: params }),
+  setAdminUserStatus: (slug, active) =>
+    request(`/api/admin/users/${slug}/status`, { method: "POST", body: { active } }),
+  resetAdminUserPassword: (slug) =>
+    request(`/api/admin/users/${slug}/reset-password`, { method: "POST" }),
+  getAdminAdmins: () => request("/api/admin/admins"),
+  createAdminAdmin: (payload) => request("/api/admin/admins", { method: "POST", body: payload }),
+  getAdminSettings: () => request("/api/admin/settings"),
+  updateAdminSettings: (payload) =>
+    request("/api/admin/settings", { method: "PATCH", body: payload }),
+  getAdminAudit: (params) => request("/api/admin/audit", { query: params }),
 };

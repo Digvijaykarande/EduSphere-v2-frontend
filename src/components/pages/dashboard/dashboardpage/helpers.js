@@ -2,7 +2,6 @@ import {
   Users,
   GraduationCap,
   CheckCircle2,
-  Wallet,
   CalendarDays,
   BookOpen,
   ClipboardList,
@@ -11,14 +10,6 @@ import {
 } from "lucide-react";
 
 /* ---------------------------- formatting ---------------------------- */
-
-// Compact Indian-format currency: ₹4.8Cr / ₹3.2L / ₹42,500.
-export function formatINRCompact(n) {
-  const v = Number(n || 0);
-  if (v >= 1_00_00_000) return `₹${(v / 1_00_00_000).toFixed(2).replace(/\.00$/, "")}Cr`;
-  if (v >= 1_00_000) return `₹${(v / 1_00_000).toFixed(2).replace(/\.00$/, "")}L`;
-  return `₹${v.toLocaleString("en-IN")}`;
-}
 
 export function greeting() {
   const h = new Date().getHours();
@@ -61,8 +52,8 @@ export const itemVariants = {
 const STUDENT_ACTIONS = [
   { href: "/dashboard/attendance", label: "My Attendance", icon: CheckCircle2, tone: "green" },
   { href: "/dashboard/academics", label: "Homework", icon: BookOpen, tone: "violet" },
-  { href: "/dashboard/fees", label: "My Fees", icon: Wallet, tone: "orange" },
   { href: "/dashboard/events", label: "Events", icon: CalendarDays, tone: "blue" },
+  { href: "/dashboard/academics", label: "Timetable", icon: Layers, tone: "orange" },
 ];
 
 const TEACHER_ACTIONS = [
@@ -75,8 +66,8 @@ const TEACHER_ACTIONS = [
 const PRINCIPAL_ACTIONS = [
   { href: "/dashboard/insert", label: "Add People", icon: Users, tone: "violet" },
   { href: "/dashboard/attendance", label: "Attendance", icon: CheckCircle2, tone: "green" },
-  { href: "/dashboard/fees", label: "Fees", icon: Wallet, tone: "orange" },
   { href: "/dashboard/academics", label: "Academics", icon: BookOpen, tone: "blue" },
+  { href: "/dashboard/exams", label: "Exams", icon: ClipboardList, tone: "orange" },
 ];
 
 export function getQuickActions(isStudent, isTeacher) {
@@ -89,7 +80,6 @@ export function getQuickActions(isStudent, isTeacher) {
 
 export function buildStudentStats(data, studentDerived) {
   const a = data.attendance;
-  const f = data.fee;
 
   return [
     {
@@ -107,10 +97,10 @@ export function buildStudentStats(data, studentDerived) {
       tone: "violet",
     },
     {
-      label: "Fees Due",
-      value: f ? formatINRCompact(f.pendingAmount) : "—",
-      sub: f ? f.status : "No fee assigned",
-      icon: Wallet,
+      label: "Absent / Late",
+      value: a ? String(a.absent + a.late) : "—",
+      sub: a ? `${a.absent} absent · ${a.late} late` : "—",
+      icon: CalendarDays,
       tone: "orange",
     },
     {
@@ -158,7 +148,6 @@ export function buildTeacherStats(data, teacherDerived) {
 
 export function buildPrincipalStats(data) {
   const s = data.schoolStats;
-  const f = data.feeStats;
 
   return [
     {
@@ -183,10 +172,10 @@ export function buildPrincipalStats(data) {
       tone: "green",
     },
     {
-      label: "Fees Collected",
-      value: f ? formatINRCompact(f.totalCollected) : "—",
-      sub: f ? `${f.collectionRate}% of billed` : "—",
-      icon: Wallet,
+      label: "Sections",
+      value: s ? String(s.totalSections) : "—",
+      sub: "Active classes",
+      icon: Layers,
       tone: "orange",
     },
   ];

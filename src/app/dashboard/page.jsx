@@ -13,6 +13,7 @@ import {
   TeacherOverview,
   StudentOverview,
 } from "@/components/pages/dashboard/dashboardpage/RoleOverviews";
+import AdminOverview from "@/components/pages/dashboard/admin/AdminOverview";
 import { useDashboardData } from "@/components/pages/dashboard/dashboardpage/useDashboardData";
 import {
   getQuickActions,
@@ -25,7 +26,13 @@ export default function DashboardHub() {
   const user = useAuthStore((s) => s.user);
   const role = user?.role || null;
 
-  const isPrincipal = role === "SCHOOL" || role === "SUPER_ADMIN";
+  // The platform admin has no institution: show the platform overview.
+  if (role === "SUPER_ADMIN") return <AdminOverview />;
+  return <InstitutionDashboard user={user} role={role} />;
+}
+
+function InstitutionDashboard({ user, role }) {
+  const isPrincipal = role === "SCHOOL";
   const isTeacher = role === "TEACHER";
   const isStudent = role === "STUDENT";
 

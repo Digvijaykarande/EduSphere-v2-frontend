@@ -2,8 +2,7 @@
 //
 // Context-aware sidebar slot, now genuinely different per role instead of
 // falling back to the same UpcomingEvents card for everyone:
-//   - Student, fees pending  -> FeeAlertCard (priority: money owed)
-//   - Student, fees clear    -> pending-homework mini list, else events
+//   - Student                -> pending-homework mini list, else events
 //   - Teacher                -> TeacherLoadCard (today's section load +
 //                                unmarked-attendance nudge) if there's
 //                                anything unmarked, else events
@@ -16,7 +15,6 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
-  Wallet,
   AlertTriangle,
   ArrowRight,
   BookOpen,
@@ -28,72 +26,6 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { UpcomingEvents, EmptyRow } from "./SharedUI";
-import { formatINRCompact } from "./helpers";
-
-/* ---------------------------- FeeAlertCard ---------------------------- */
-
-function FeeAlertCard({ fee }) {
-  const pending = Number(fee?.pendingAmount || 0);
-  const dueDate = fee?.dueDate ? new Date(fee.dueDate) : null;
-  const overdue = dueDate ? dueDate.getTime() < Date.now() : false;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, ease: "easeOut" }}
-    >
-      <Card className="relative overflow-hidden border-amber-200/70 dark:border-amber-500/25 bg-gradient-to-br from-amber-50 via-white to-white dark:from-amber-500/10 dark:via-slate-900 dark:to-slate-900 shadow-sm">
-        <div className="pointer-events-none absolute -top-10 -right-10 h-32 w-32 rounded-full bg-amber-400/20 blur-2xl" />
-        <CardHeader className="pb-2">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                <Wallet size={17} />
-              </span>
-              <div>
-                <h3 className="text-sm font-display font-semibold text-foreground">Fee payment due</h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {fee?.status || "Payment pending"}
-                </p>
-              </div>
-            </div>
-            {overdue ? (
-              <Badge variant="destructive" className="gap-1 text-[10px]">
-                <AlertTriangle size={10} /> Overdue
-              </Badge>
-            ) : (
-              <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 text-[10px]">
-                Pending
-              </Badge>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="pt-0">
-          <div className="rounded-xl border border-amber-200/60 dark:border-amber-500/20 bg-white/70 dark:bg-slate-900/50 px-4 py-3.5 mb-3">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              Amount pending
-            </p>
-            <p className="text-2xl font-mono font-semibold text-amber-600 dark:text-amber-400 mt-1">
-              {formatINRCompact(pending)}
-            </p>
-            {dueDate && (
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 inline-flex items-center gap-1">
-                <CalendarClock size={11} />
-                {overdue ? "Was due" : "Due"} {dueDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
-              </p>
-            )}
-          </div>
-          <Button asChild size="sm" className="w-full gap-1.5">
-            <Link href="/dashboard/fees">
-              Pay now <ArrowRight size={13} />
-            </Link>
-          </Button>
-        </CardContent>
-      </Card>
-    </motion.div>
-  );
-}
 
 /* ---------------------------- PendingHomeworkMini ---------------------------- */
 
@@ -218,11 +150,6 @@ function TeacherLoadCard({ summaries = [] }) {
 
 export function SmartSidePanel({ role, isStudent, isTeacher, data }) {
   if (isStudent) {
-    const fee = data.fee;
-    const feePending = fee && Number(fee.pendingAmount) > 0;
-
-    if (feePending) return <FeeAlertCard fee={fee} />;
-
     const hasPendingHw = (data.homework || []).some(
       (a) => (a.submission?.status || "IN_PROGRESS") === "IN_PROGRESS",
     );

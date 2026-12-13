@@ -207,8 +207,13 @@ export default function CredentialTable({ refreshTrigger }) {
         : isStaffTab
         ? api.getStaff
         : api.getStudents;
-      const res = await fetcher({ search, page: 1, limit: 10000 });
-      const rows = res?.data?.items || [];
+      // The API caps page size at 100, so walk every page.
+      const rows = [];
+      for (let pg = 1; pg <= 200; pg++) {
+        const res = await fetcher({ search, page: pg, limit: 100 });
+        rows.push(...(res?.data?.items || []));
+        if (pg >= (res?.data?.totalPages || 1)) break;
+      }
 
       if (rows.length === 0) {
         window.alert("No records to export.");

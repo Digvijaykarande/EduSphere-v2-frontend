@@ -15,7 +15,7 @@
 //    breakdown available at summary level, so Present/Absent only).
 //    Student's counts come straight from their own attendance stats.
 //  - The sidebar slot is content-aware via SmartSidePanel: a student
-//    with a pending fee sees a fee-payment alert first; otherwise pending
+//    with pending homework sees that first; otherwise pending
 //    homework; otherwise events. Teachers with unmarked sections see a
 //    load/nudge card; otherwise events. Principals keep the events feed.
 //  - ActivityFeed + FocusPanel are now genuinely role-differentiated
@@ -29,7 +29,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import AttendanceChart from "./AttendanceChart";
 import PrincipalTrendChart from "./PrincipalTrendChart";
-import { PanelHeader, EmptyRow, FeeSnapshot, UpcomingEvents } from "./SharedUI";
+import { PanelHeader, EmptyRow, UpcomingEvents } from "./SharedUI";
 import { SmartSidePanel } from "./SmartSidePanel";
 import PerformanceSnapshot from "./PerformanceSnapshot";
 import {
@@ -37,7 +37,6 @@ import {
   FocusPanel,
   NeedsAttention,
   HomeworkProgress,
-  FeeMiniCard,
 } from "./ExtraSections";
 
 /* ---------------------------- Principal ---------------------------- */
@@ -91,19 +90,6 @@ export function PrincipalOverview({ data, loading, teacherDerived }) {
         <NeedsAttention data={data} />
       </div>
 
-      <Card className="p-5 pt-6 shadow-sm lg:col-span-2">
-        <CardHeader className="p-0 pb-2">
-          <PanelHeader
-            title="Fee collection snapshot"
-            subtitle="Current academic year"
-            href="/dashboard/fees"
-            action="Open fees"
-          />
-        </CardHeader>
-        <CardContent className="p-0">
-          <FeeSnapshot feeStats={data.feeStats} loading={loading} />
-        </CardContent>
-      </Card>
     </>
   );
 }
@@ -364,11 +350,7 @@ export function StudentOverview({ data }) {
         <HomeworkProgress data={data} />
       </div>
 
-      <div className="lg:col-span-1">
-        <FeeMiniCard data={data} />
-      </div>
-
-      <div className="lg:col-span-1">
+      <div className="lg:col-span-2">
         <ActivityFeed isStudent={true} isTeacher={false} data={data} />
       </div>
       <PerformanceSnapshot role="student" />

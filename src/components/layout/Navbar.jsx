@@ -109,7 +109,7 @@ export default function Navbar() {
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
           <Input
             type="text"
-            placeholder="Search students, classes, fees…"
+            placeholder="Search students, classes…"
             className="pl-10 py-2.5 bg-[#f5f6fb] dark:bg-slate-800/60 rounded-xl"
           />
         </div>

@@ -24,9 +24,8 @@ export function useDashboardData(role, isStudent, isTeacher) {
 
       try {
         if (isStudent) {
-          const [att, fee, hw, ev, attWeek] = await Promise.allSettled([
+          const [att, hw, ev, attWeek] = await Promise.allSettled([
             api.getMyAttendance({}),
-            api.getMyFee({}),
             api.getMyVisibleAssignments(),
             api.getEvents({ from: todayStr }),
             // Not live on the backend yet - resolves to null until the
@@ -37,7 +36,6 @@ export function useDashboardData(role, isStudent, isTeacher) {
           if (cancelled) return;
           setData({
             attendance: pick(att)?.data?.stats || null,
-            fee: pick(fee)?.data?.fee || null,
             homework: pick(hw)?.data?.assignments || [],
             events: pick(ev)?.data || [],
             attendanceWeek: pick(attWeek)?.data?.week || [],
@@ -62,16 +60,14 @@ export function useDashboardData(role, isStudent, isTeacher) {
             summariesWeek: pick(sumWeek)?.data?.week || [],
           });
         } else {
-          const [stats, fee, trend, ev] = await Promise.allSettled([
+          const [stats, trend, ev] = await Promise.allSettled([
             api.getSchoolStats(),
-            api.getSchoolFeeStats({}),
             api.getSchoolAttendanceTrend({}),
             api.getEvents({ from: todayStr }),
           ]);
           if (cancelled) return;
           setData({
             schoolStats: pick(stats)?.data || null,
-            feeStats: pick(fee)?.data?.stats || null,
             trend: pick(trend)?.data?.trend || [],
             events: pick(ev)?.data || [],
           });

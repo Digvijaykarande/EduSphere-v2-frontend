@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import { useThemeStore } from "@/store/use-theme-store";
 import { useAuthStore } from "@/store/authStore";
 import {
-  CreditCard,
   Save,
   Mail,
   MessageSquare,
@@ -60,7 +59,6 @@ export default function SettingsPage() {
     email: true,
     sms: true,
     push: true,
-    feeReminders: true,
     attendanceAlerts: true,
     examNotifications: true,
     showTips: true,
@@ -203,7 +201,6 @@ export default function SettingsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 {[
                   { key: "email", label: "Email Notifications", desc: "Receive updates via email", icon: Mail, tone: "bg-[#eef0ff] text-primary" },
-                  { key: "feeReminders", label: "Fee Reminders", desc: "Receive fee reminder notifications", icon: CreditCard, tone: "bg-green-50 text-green-600" },
                   { key: "sms", label: "SMS Notifications", desc: "Receive important updates via SMS", icon: MessageSquare, tone: "bg-blue-50 text-blue-500" },
                   { key: "attendanceAlerts", label: "Attendance Alerts", desc: "Receive attendance related alerts", icon: AlertCircle, tone: "bg-orange-50 text-orange-500" },
                   { key: "push", label: "Push Notifications", desc: "Receive push notifications in browser", icon: Smartphone, tone: "bg-yellow-50 text-yellow-500" },

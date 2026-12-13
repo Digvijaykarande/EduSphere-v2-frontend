@@ -22,7 +22,6 @@ import {
 import {
   itemVariants,
   containerVariants,
-  formatINRCompact,
   ROLE_LABEL,
   greeting,
   todayLabel,
@@ -297,67 +296,6 @@ export function UpcomingEvents({ events, compact = false }) {
   );
 }
 
-/* ---------------------------- FeeSnapshot ---------------------------- */
-
-export function FeeSnapshot({ feeStats, loading }) {
-  if (loading)
-    return (
-      <div className="h-24 animate-pulse bg-slate-50 dark:bg-slate-800/40 rounded-xl" />
-    );
-
-  if (!feeStats)
-    return (
-      <div className="flex items-center gap-2 text-xs text-slate-400 py-4 justify-center">
-        <AlertCircle size={14} /> Fee data unavailable.
-      </div>
-    );
-
-  const cells = [
-    {
-      label: "Collected",
-      value: formatINRCompact(feeStats.totalCollected),
-      tone: "text-emerald-600 dark:text-emerald-400",
-    },
-    {
-      label: "Pending",
-      value: formatINRCompact(feeStats.totalPending),
-      tone: "text-amber-600 dark:text-amber-400",
-    },
-    {
-      label: "Collection rate",
-      value: `${feeStats.collectionRate}%`,
-      tone: "text-primary",
-    },
-    {
-      label: "Fully paid",
-      value: `${feeStats.statusBreakdown?.Paid ?? 0}`,
-      tone: "text-slate-700 dark:text-slate-200",
-    },
-    {
-      label: "Pending students",
-      value: `${feeStats.statusBreakdown?.Pending ?? 0}`,
-      tone: "text-slate-700 dark:text-slate-200",
-    },
-  ];
-
-  return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-      {cells.map((c) => (
-        <div
-          key={c.label}
-          className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-4 py-3"
-        >
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-            {c.label}
-          </p>
-          <p className={`text-lg font-mono font-semibold mt-1 ${c.tone}`}>
-            {c.value}
-          </p>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /* ---------------------------- DashboardHeader ---------------------------- */
 
