@@ -45,11 +45,15 @@ export default function ClassSubjectMaintenance({ refreshKey, onNewClass }) {
       const byTeacher = new Map();
       for (const a of res.data?.assignments || []) {
         const teacher = a.teacherId;
-        if (!teacher?._id) continue;
+        // Mentor / class-teacher-only rows carry no subject, so they cannot take a period.
+        if (!teacher?._id || !a.subjects?.length) continue;
         if (!byTeacher.has(teacher._id)) {
           byTeacher.set(teacher._id, { id: teacher._id, label: `${teacher.firstName} ${teacher.lastName}`.trim(), subjects: [] });
         }
-        byTeacher.get(teacher._id).subjects.push(...a.subjects);
+        for (const sub of a.subjects) {
+          const list = byTeacher.get(teacher._id).subjects;
+          if (!list.includes(sub)) list.push(sub);
+        }
       }
       setTimetableTeachers(Array.from(byTeacher.values()));
       setTimetableSection(section);

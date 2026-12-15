@@ -26,6 +26,7 @@ export default function UsersPage() {
   const [creds, setCreds] = useState(null);
 
   const act = async () => {
+    if (!confirm) return;
     const { type, user } = confirm;
     if (type === "status") {
       await api.setAdminUserStatus(user.slug, !user.isActive);

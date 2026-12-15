@@ -1,4 +1,5 @@
 "use client";
+import { NativeSelect } from "@/components/ui/native-select";
 
 import { useMemo, useState } from "react";
 import { ArrowUpDown, Check, ChevronDown, Plus, Search, Users, X } from "lucide-react";
@@ -64,11 +65,10 @@ export default function ScoringList({
           </div>
           <div className="relative shrink-0">
             <ArrowUpDown size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-            <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort students"
+            <NativeSelect value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort students"
               className="h-10 appearance-none rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 pl-8 pr-8 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer w-[7.5rem] sm:w-36">
               {SORTS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
-            </select>
-            <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </NativeSelect>
           </div>
         </div>
 

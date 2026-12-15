@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Loader2, Mail } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -16,11 +16,7 @@ import {
 } from "@/components/ui/select";
 
 import { api, ApiError } from "@/lib/api";
-import {
-  GENDER_OPTIONS,
-  CLASS_OPTIONS,
-  SECTION_OPTIONS,
-} from "./constants";
+import { GENDER_OPTIONS } from "./constants";
 import SuccessPanel from "./SuccessPanel";
 
 const emptyForm = {
@@ -42,6 +38,23 @@ export default function CreateStudentForm({ onAccountCreated }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [createdAccount, setCreatedAccount] = useState(null);
+
+  // Real classes & sections of this institution (no hard-coded 1-12 / A-D).
+  const [classOptions, setClassOptions] = useState(null); // null = loading
+  useEffect(() => {
+    let alive = true;
+    api
+      .getSectionOptions()
+      .then((res) => alive && setClassOptions(res.data.classes || []))
+      .catch(() => alive && setClassOptions([]));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const sectionChoices = useMemo(
+    () => (classOptions || []).find((c) => c.gradeClass === form.gradeClass)?.sections || [],
+    [classOptions, form.gradeClass]
+  );
 
   const isValid =
     form.contactEmail.trim() &&
@@ -88,6 +101,9 @@ export default function CreateStudentForm({ onAccountCreated }) {
         alias: data.alias,
         slug: data.slug,
         contactEmail: data.contactEmail,
+        temporaryPassword: data.temporaryPassword,
+        employeeId: data.employeeId,
+        emailSent: data.emailSent,
       });
       if (onAccountCreated) onAccountCreated();
     } catch (err) {
@@ -196,20 +212,27 @@ export default function CreateStudentForm({ onAccountCreated }) {
         </div>
       </div>
 
+      {classOptions && classOptions.length === 0 ? (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/30 px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-300">
+          No classes exist yet. Create a class and sections in <b>Academics</b> first, then add students to it.
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <Label htmlFor="s-gradeClass">Class</Label>
           <Select
             value={form.gradeClass}
-            onValueChange={setField("gradeClass")}
+            onValueChange={(v) => setForm((f) => ({ ...f, gradeClass: v, section: "" }))}
+            disabled={!classOptions || classOptions.length === 0}
           >
-            <SelectTrigger id="s-gradeClass">
-              <SelectValue placeholder="Select class" />
+            <SelectTrigger id="s-gradeClass" className="w-full">
+              <SelectValue placeholder={classOptions ? "Select class" : "Loading…"} />
             </SelectTrigger>
             <SelectContent>
-              {CLASS_OPTIONS.map((c) => (
-                <SelectItem key={c} value={c}>
-                  {c}
+              {(classOptions || []).map((c) => (
+                <SelectItem key={c.gradeClass} value={c.gradeClass}>
+                  {c.gradeClass}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -217,14 +240,15 @@ export default function CreateStudentForm({ onAccountCreated }) {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="s-section">Section</Label>
-          <Select value={form.section} onValueChange={setField("section")}>
-            <SelectTrigger id="s-section">
-              <SelectValue placeholder="Select section" />
+          <Select value={form.section} onValueChange={setField("section")} disabled={!form.gradeClass}>
+            <SelectTrigger id="s-section" className="w-full">
+              <SelectValue placeholder={form.gradeClass ? "Select section" : "Select a class first"} />
             </SelectTrigger>
             <SelectContent>
-              {SECTION_OPTIONS.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
+              {sectionChoices.map((s) => (
+                <SelectItem key={s.section} value={s.section}>
+                  {s.section}
+                  {s.classTeacher ? <span className="text-xs text-slate-400"> · {s.classTeacher}</span> : null}
                 </SelectItem>
               ))}
             </SelectContent>

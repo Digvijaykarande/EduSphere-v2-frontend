@@ -1,4 +1,5 @@
 "use client";
+import { NativeSelect } from "@/components/ui/native-select";
 
 import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Clock, Loader2, Send, X } from "lucide-react";
@@ -122,10 +123,10 @@ export default function StudentRequestsPanel() {
           <form onSubmit={submit} noValidate className="mt-4 space-y-3">
             <div>
               <label htmlFor="rq-teacher" className={labelCls}>Teacher</label>
-              <select id="rq-teacher" value={teacherId} onChange={(e) => { setTeacherId(e.target.value); setPick(""); setFormError(""); }}
+              <NativeSelect id="rq-teacher" value={teacherId} onChange={(e) => { setTeacherId(e.target.value); setPick(""); setFormError(""); }}
                 className={`${inputCls} h-10 cursor-pointer`}>
                 {opts.teachers.map((t) => <option key={t.id} value={t.id}>{t.name}{t.subjects.length ? ` · ${t.subjects.join(", ")}` : ""}</option>)}
-              </select>
+              </NativeSelect>
             </div>
 
             <div>

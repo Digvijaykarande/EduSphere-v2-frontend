@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useAuthStore } from "@/store/authStore";
+import { api, ApiError } from "@/lib/api";
 
 import ProfileHeader from "@/components/pages/dashboard/profile/ProfileHeader";
 import ProfileIdentity from "@/components/pages/dashboard/profile/ProfileIdentity";
@@ -10,16 +11,15 @@ import ProfessionalDetails from "@/components/pages/dashboard/profile/Profession
 import ProfileSecurity from "@/components/pages/dashboard/profile/ProfileSecurity";
 import PasswordModal from "@/components/pages/dashboard/profile/PasswordModal";
 
-import { ROLE_META, ROLE_SEED_DATA } from "@/components/pages/dashboard/profile/profile.utils";
+import { ROLE_META } from "@/components/pages/dashboard/profile/profile.utils";
 
-// Backend roles are UPPERCASE (SUPER_ADMIN / SCHOOL / TEACHER / STUDENT); the
-// profile seed data is keyed by display label. Map so the badge + placeholder
-// meta resolve correctly instead of always falling through to "Principal".
+// Backend roles are UPPERCASE; the badge meta is keyed by display label.
 const ROLE_KEY_MAP = {
   SUPER_ADMIN: "Super Admin",
   SCHOOL: "Principal",
   TEACHER: "Teacher",
-  STUDENT: "Teacher",
+  STAFF: "Staff",
+  STUDENT: "Student",
 };
 
 export default function ProfilePage() {
@@ -46,18 +46,49 @@ function ProfileContent({ authUser }) {
   const changePassword = useAuthStore((state) => state.changePassword);
 
   const role = ROLE_KEY_MAP[authUser.role] || "Principal";
-  const seed = ROLE_SEED_DATA[role];
   const meta = ROLE_META[role];
 
+  // Everything on this page comes from the server - no placeholder data.
+  const [profile, setProfile] = useState(null);
+  const [loadError, setLoadError] = useState("");
   const [avatarUrl, setAvatarUrl] = useState(null);
   const [form, setForm] = useState({
-    fullName: authUser.name || seed.fullName,
-    email: authUser.contactEmail || authUser.email || seed.email,
-    phone: seed.phone,
-    address: seed.address,
-    bio: seed.bio,
+    fullName: authUser.name || "",
+    email: authUser.contactEmail || authUser.email || "",
+    phone: "",
+    address: "",
+    bio: "",
+    department: "",
+    reportingTo: "",
+    qualification: "",
+    experience: "",
   });
+
+  const applyProfile = (p) => {
+    setProfile(p);
+    setForm({
+      fullName: p.fullName || "",
+      email: p.email || "",
+      phone: p.phone || "",
+      address: p.address || "",
+      bio: p.bio || "",
+      ...p.employment,
+    });
+  };
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .getMyProfile()
+      .then((res) => alive && applyProfile(res.data.profile))
+      .catch((err) => alive && setLoadError(err instanceof ApiError ? err.message : "Could not load your profile."));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const [saveState, setSaveState] = useState("idle");
+  const [saveError, setSaveError] = useState("");
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [passwordForm, setPasswordForm] = useState({ current: "", next: "", confirm: "" });
   const [passwordError, setPasswordError] = useState("");
@@ -72,10 +103,33 @@ function ProfileContent({ authUser }) {
     if (file) setAvatarUrl(URL.createObjectURL(file));
   }
 
-  function handleSave(e) {
+  async function handleSave(e) {
     e.preventDefault();
-    setSaveState("saved");
-    setTimeout(() => setSaveState("idle"), 2500);
+    setSaveError("");
+    setSaveState("saving");
+    try {
+      const payload = {
+        fullName: form.fullName,
+        phone: form.phone,
+        address: form.address,
+        bio: form.bio,
+      };
+      if (profile?.editableEmployment) {
+        payload.department = form.department;
+        payload.reportingTo = form.reportingTo;
+        payload.qualification = form.qualification;
+        payload.experience = form.experience;
+      }
+      const res = await api.updateMyProfile(payload);
+      applyProfile(res.data.profile);
+      // Keep the navbar / sidebar name in step.
+      useAuthStore.setState((st) => ({ user: st.user ? { ...st.user, name: res.data.profile.fullName } : st.user }));
+      setSaveState("saved");
+      setTimeout(() => setSaveState("idle"), 2500);
+    } catch (err) {
+      setSaveState("idle");
+      setSaveError(err instanceof ApiError ? err.message : "Could not save your profile.");
+    }
   }
 
   async function handlePasswordSubmit(e) {
@@ -123,7 +177,16 @@ function ProfileContent({ authUser }) {
             handleAvatarChange={handleAvatarChange}
           />
 
-          <ProfessionalDetails seed={seed} />
+          <ProfessionalDetails
+            seed={{
+              stats: profile?.stats || [],
+              chips: {
+                ...(profile?.chips || {}),
+                "Extra Authorities": (profile?.permissions || []).map((p) => p.label),
+              },
+            }}
+            editable={!!profile?.editableEmployment}
+          />
 
           <ProfileSecurity setPasswordOpen={setPasswordOpen} />
         </div>
@@ -131,7 +194,18 @@ function ProfileContent({ authUser }) {
         {/* Right Side: Primary Configuration Fields */}
         <div className="lg:col-span-2">
           <form onSubmit={handleSave} className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-800/80 overflow-hidden">
-            <PersonalInfo form={form} updateField={updateField} />
+            <PersonalInfo form={form} updateField={updateField} showEmployment={!!profile?.editableEmployment} />
+            <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 dark:border-slate-800 px-6 sm:px-8 py-4">
+              <button
+                type="submit"
+                disabled={saveState === "saving" || (!profile && !loadError)}
+                className="btn-pill-primary !px-6 !py-2.5 text-sm gap-2 justify-center disabled:opacity-60"
+              >
+                {saveState === "saving" ? "Saving…" : saveState === "saved" ? "Saved Successfully" : "Save Changes"}
+              </button>
+              {saveError ? <span className="text-xs text-rose-500">{saveError}</span> : null}
+              {loadError ? <span className="text-xs text-rose-500">{loadError}</span> : null}
+            </div>
           </form>
         </div>
       </div>

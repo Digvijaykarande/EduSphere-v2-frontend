@@ -1,4 +1,5 @@
 "use client";
+import { NativeSelect } from "@/components/ui/native-select";
 
 import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, ClipboardCheck, Loader2 } from "lucide-react";
@@ -94,11 +95,11 @@ export default function ExportToGradebookModal({ sectionId, sectionLabel, range,
         <div className="space-y-3">
           <div>
             <label htmlFor="exp-exam" className="block text-[10px] font-bold uppercase tracking-wide text-slate-400 mb-1">Exam</label>
-            <select id="exp-exam" value={examId} onChange={(e) => { setExamId(e.target.value); setOverwrite(false); }} className={selectCls}>
+            <NativeSelect id="exp-exam" value={examId} onChange={(e) => { setExamId(e.target.value); setOverwrite(false); }} className={selectCls}>
               {exams.list.map((e) => (
                 <option key={e.id} value={e.id}>{e.title} · {e.subject} · out of {e.maxMarks}</option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
 
           {preview.loading ? (

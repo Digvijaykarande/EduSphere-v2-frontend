@@ -36,8 +36,9 @@ export default function AcademicsPage() {
 
       {/* Role-specific view — driven by real auth, not a manual toggle */}
       {user.role === "STUDENT" && <StudentAcademics />}
+      {/* Principal, or anyone the principal delegated MANAGE_ACADEMICS to, plans the institution. */}
+      {(user.role === "SCHOOL" || (user.permissions || []).includes("MANAGE_ACADEMICS")) && <PrincipalAcademics />}
       {user.role === "TEACHER" && <TeacherAcademics />}
-      {user.role === "SCHOOL" && <PrincipalAcademics />}
     </div>
   );
 }

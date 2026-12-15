@@ -70,47 +70,6 @@ function verticalGradient(ctx, chartArea, hexColor, topAlpha = 0.28) {
   return gradient;
 }
 
-// FAKE DATA - placeholder only, until the backend weekly-history endpoint
-// exists (see api.getMyAttendanceWeek / api.getMyWeeklySummaries).
-// Deterministic per day (same seed -> same output on every render, no
-// flicker), scaled off today's real total so the shape looks plausible
-// instead of a flat guess. Today's own slot always uses the real numbers.
-function buildPlaceholderWeek(present, absent) {
-  const total = Math.max(1, Number(present) || 0 + Number(absent) || 0);
-  const realTotal = (Number(present) || 0) + (Number(absent) || 0);
-  const base = realTotal > 0 ? realTotal : 24;
-  const today = todayLabel();
-
-  // Small deterministic variation per weekday so the line isn't flat.
-  const dayFactor = {
-    Mon: 0.94,
-    Tue: 1.02,
-    Wed: 0.97,
-    Thu: 1.05,
-    Fri: 0.9,
-    Sat: 0.85,
-  };
-
-  return WEEKDAYS.map((label) => {
-    if (label === today && realTotal > 0) {
-      return {
-        label,
-        present: Number(present) || 0,
-        absent: Number(absent) || 0,
-      };
-    }
-    const dayTotal = Math.max(1, Math.round(base * (dayFactor[label] ?? 1)));
-    // Aim for a healthy ~85-92% present rate, nudged per day.
-    const presentRatio = 0.85 + (dayFactor[label] - 0.85) * 0.3;
-    const dayPresent = Math.max(
-      0,
-      Math.round(dayTotal * Math.min(0.97, Math.max(0.75, presentRatio))),
-    );
-    const dayAbsent = Math.max(0, dayTotal - dayPresent);
-    return { label, present: dayPresent, absent: dayAbsent };
-  });
-}
-
 export default function AttendanceChart({ present = 0, absent = 0, week }) {
   const chartRef = useRef(null);
   const hasWeek = Array.isArray(week) && week.length > 0;
@@ -127,7 +86,13 @@ export default function AttendanceChart({ present = 0, absent = 0, week }) {
         };
       });
     }
-    return buildPlaceholderWeek(present, absent);
+    // No weekly history available: plot only today's real numbers.
+    const today = todayLabel();
+    return WEEKDAYS.map((label) => ({
+      label,
+      present: label === today ? Number(present) || 0 : null,
+      absent: label === today ? Number(absent) || 0 : null,
+    }));
   }, [hasWeek, week, present, absent]);
 
   const total = points.reduce(

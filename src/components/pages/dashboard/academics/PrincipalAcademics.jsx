@@ -22,6 +22,7 @@ export default function PrincipalAcademics() {
   const handleAllocateTeacher = () => {
     setIsAllocateTeacherOpen(false);
     setAllocationRefreshKey((k) => k + 1);
+    setClassRefreshKey((k) => k + 1); // class teacher / subjects may have changed
   };
 
   return (
@@ -33,7 +34,7 @@ export default function PrincipalAcademics() {
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-4">
-          <AcademicStructure />
+          <AcademicStructure refreshKey={classRefreshKey + allocationRefreshKey} onNewClass={() => setIsCreateClassOpen(true)} />
         </div>
 
         <div className="lg:col-span-8 space-y-6">

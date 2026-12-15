@@ -1,326 +1,212 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { Reorder, AnimatePresence, motion } from "framer-motion";
-import {
-  Building2,
-  Landmark,
-  Shapes,
-  ChevronRight,
-  Edit3,
-  Save,
-  X,
-  Trash2,
-  GripVertical,
-  Layers,
-  Users,
-  BookOpen,
-  Loader2,
-  Plus,
-} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronRight, Edit3, Layers, Loader2, Plus, Shapes, Trash2, Users } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import ConfirmDialog from "@/components/admin/ConfirmDialog";
+import WingModal from "./WingModal";
 
-function WingIcon({ iconName }) {
-  if (iconName === "building") return <Building2 className="w-5 h-5 text-primary" />;
-  if (iconName === "landmark") return <Landmark className="w-5 h-5 text-success" />;
-  return <Shapes className="w-5 h-5 text-violet-500" />;
+/** One class with its sections as small chips. */
+function ClassRow({ cls }) {
+  return (
+    <div className="rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-3 py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">{cls.gradeClass}</p>
+        <span className="text-[11px] font-mono text-slate-400 shrink-0">{cls.students} students</span>
+      </div>
+      {cls.sections.length === 0 ? (
+        <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">No sections yet — add one with “New class section”.</p>
+      ) : (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {cls.sections.map((s) => (
+            <span
+              key={s._id}
+              title={s.classTeacher ? `Class teacher: ${s.classTeacher.name}` : "No class teacher"}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+            >
+              {String(s.section).replace(/^section\s+/i, "")}
+              <span className="font-mono text-slate-400">{s.students}</span>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
-export default function AcademicStructure() {
-  const [isEditing, setIsEditing] = useState(false);
-  const [wings, setWings] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [activeWingId, setActiveWingId] = useState(null);
-  const [savingOrder, setSavingOrder] = useState(false);
-  const [isAdding, setIsAdding] = useState(false);
-  const [newName, setNewName] = useState("");
-  const [newClassesLabel, setNewClassesLabel] = useState("");
-  const [creating, setCreating] = useState(false);
+function WingCard({ wing, open, onToggle, onEdit, onDelete }) {
+  return (
+    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+      <div className="flex items-center gap-2 px-3.5 py-3">
+        <button type="button" onClick={onToggle} className="flex flex-1 min-w-0 items-center gap-3 text-left">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <Shapes size={17} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-bold text-slate-800 dark:text-slate-100">{wing.name}</span>
+            <span className="block text-[11px] text-slate-400">
+              {wing.classes.length} class{wing.classes.length === 1 ? "" : "es"} · {wing.sectionsCount} section{wing.sectionsCount === 1 ? "" : "s"} · {wing.studentsCount} students
+            </span>
+          </span>
+          <ChevronRight size={16} className={`shrink-0 text-slate-400 transition-transform ${open ? "rotate-90" : ""}`} />
+        </button>
+        <button type="button" onClick={onEdit} aria-label="Edit wing" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-primary dark:hover:bg-slate-800">
+          <Edit3 size={15} />
+        </button>
+        <button type="button" onClick={onDelete} aria-label="Delete wing" className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10">
+          <Trash2 size={15} />
+        </button>
+      </div>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden">
+            <div className="space-y-2 border-t border-slate-100 dark:border-slate-800 p-3">
+              {wing.classes.length === 0 ? (
+                <p className="py-2 text-center text-xs text-slate-400">No classes in this wing yet. Use “Edit” to add some.</p>
+              ) : (
+                wing.classes.map((c) => <ClassRow key={c.gradeClass} cls={c} />)
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
 
-  const loadWings = useCallback(async () => {
-    setLoading(true);
-    setError("");
+/**
+ * Academic structure: Wing (optional group) -> Class -> Section.
+ * Everything shown comes from the database; an empty school shows a short guide.
+ */
+export default function AcademicStructure({ refreshKey, onNewClass }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [openIds, setOpenIds] = useState({});
+  const [modal, setModal] = useState(null); // { wing? }
+  const [toDelete, setToDelete] = useState(null);
+
+  const load = useCallback(async () => {
     try {
-      const res = await api.getWings();
-      setWings(res.data?.wings || []);
+      const res = await api.getAcademicStructure();
+      setData(res.data);
+      setError("");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to load academic structure.");
-    } finally {
-      setLoading(false);
+      setError(err instanceof ApiError ? err.message : "Failed to load the academic structure.");
     }
   }, []);
 
   useEffect(() => {
-    loadWings();
-  }, [loadWings]);
+    load();
+  }, [load, refreshKey]);
 
-  // Reorder handler for drag-and-drop — updates local state immediately for
-  // a responsive drag, then persists the new order to the backend.
-  const handleReorder = async (newOrder) => {
-    setWings(newOrder);
-    setSavingOrder(true);
-    try {
-      await api.reorderWings(newOrder.map((w) => w._id));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to save new order.");
-      loadWings(); // revert to server truth on failure
-    } finally {
-      setSavingOrder(false);
-    }
-  };
+  const allClasses = useMemo(
+    () => (data ? [...data.wings.flatMap((w) => w.classes), ...data.ungrouped].map((c) => c.gradeClass) : []),
+    [data]
+  );
 
-  const handleWingChange = (id, field, value) => {
-    setWings((prev) => prev.map((w) => (w._id === id ? { ...w, [field]: value } : w)));
-  };
-
-  const persistEdits = async () => {
-    setIsEditing(false);
-    try {
-      await Promise.all(
-        wings.map((w) =>
-          api.updateWing(w.slug, { name: w.name, classesLabel: w.classesLabel })
-        )
-      );
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to save changes.");
-      loadWings();
-    }
-  };
-
-  const handleDelete = async (id, slug) => {
-    setWings((prev) => prev.filter((w) => w._id !== id));
-    if (activeWingId === id) setActiveWingId(null);
-    try {
-      await api.deleteWing(slug);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to delete wing.");
-      loadWings();
-    }
-  };
-
-  const handleCreateWing = async (e) => {
-    e.preventDefault();
-    if (!newName.trim()) return;
-    setCreating(true);
-    try {
-      await api.createWing({ name: newName.trim(), classesLabel: newClassesLabel.trim() });
-      setNewName("");
-      setNewClassesLabel("");
-      setIsAdding(false);
-      await loadWings();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to create wing.");
-    } finally {
-      setCreating(false);
-    }
-  };
+  const isOpen = (id) => openIds[id] !== false; // open by default
 
   return (
-    <div className="dashboard-card p-6 space-y-6 flex flex-col justify-between">
-      <div>
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h3 className="text-lg font-bold text-foreground tracking-tight">Academic Structure</h3>
-            <p className="text-xs text-slate-400">
-              {savingOrder ? "Saving order…" : "Drag to reorder wings, click to view details"}
-            </p>
+    <div className="report-card p-5 shadow-sm space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="text-base font-display font-semibold text-foreground">Academic structure</h3>
+          <p className="text-xs text-slate-400 mt-0.5">Wings → Classes → Sections</p>
+        </div>
+        <Button size="sm" variant="outline" onClick={() => setModal({})}>
+          <Plus size={14} /> Wing
+        </Button>
+      </div>
+
+      {error ? <p className="text-xs text-rose-500">{error}</p> : null}
+
+      {!data && !error ? (
+        <div className="flex justify-center py-10"><Loader2 className="animate-spin text-primary" /></div>
+      ) : null}
+
+      {data ? (
+        <>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              ["Classes", data.totals.classes, Layers],
+              ["Sections", data.totals.sections, Shapes],
+              ["Students", data.totals.students, Users],
+            ].map(([label, value, Icon]) => (
+              <div key={label} className="rounded-xl bg-slate-50 dark:bg-slate-800/50 px-3 py-2.5 text-center">
+                <Icon size={14} className="mx-auto text-slate-400" />
+                <p className="mt-1 text-lg font-mono font-semibold text-foreground leading-none">{value}</p>
+                <p className="mt-1 text-[10px] uppercase tracking-wider text-slate-400">{label}</p>
+              </div>
+            ))}
           </div>
-          {!isEditing ? (
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setIsAdding((p) => !p)}
-                className="p-1.5 rounded-lg text-primary hover:bg-primary/10 transition-all flex items-center gap-1.5 text-xs font-bold"
-              >
-                <Plus className="w-4 h-4" /> Add
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsEditing(true)}
-                disabled={wings.length === 0}
-                className="p-1.5 rounded-lg text-primary hover:bg-primary/10 transition-all flex items-center gap-1.5 text-xs font-bold disabled:opacity-40"
-              >
-                <Edit3 className="w-4 h-4" /> Edit
-              </button>
+
+          {data.totals.classes === 0 && data.wings.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 p-5 text-center space-y-3">
+              <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">Start building your structure</p>
+              <ol className="mx-auto max-w-[240px] space-y-1.5 text-left text-xs text-slate-500">
+                <li><b className="text-primary">1.</b> Create a class &amp; section (e.g. Class 10 – A, or MCA-1 – A).</li>
+                <li><b className="text-primary">2.</b> Optionally group classes into wings.</li>
+                <li><b className="text-primary">3.</b> Allocate teachers, then build the timetable.</li>
+              </ol>
+              <Button size="sm" onClick={onNewClass}>
+                <Plus size={14} /> Create first class
+              </Button>
             </div>
           ) : (
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => { setIsEditing(false); loadWings(); }}
-                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
-              >
-                <X className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={persistEdits}
-                className="p-1.5 rounded-lg text-success hover:bg-success/10 transition-all flex items-center gap-1.5 text-xs font-bold"
-              >
-                <Save className="w-4 h-4" /> Save
-              </button>
+            <div className="space-y-3">
+              {data.wings.map((w) => (
+                <WingCard
+                  key={w._id}
+                  wing={w}
+                  open={isOpen(w._id)}
+                  onToggle={() => setOpenIds((o) => ({ ...o, [w._id]: !isOpen(w._id) }))}
+                  onEdit={() => setModal({ wing: w })}
+                  onDelete={() => setToDelete(w)}
+                />
+              ))}
+
+              {data.ungrouped.length > 0 && (
+                <div className="space-y-2">
+                  <p className="px-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    {data.wings.length ? "Not in a wing" : "Classes"}
+                  </p>
+                  {data.ungrouped.map((c) => (
+                    <ClassRow key={c.gradeClass} cls={c} />
+                  ))}
+                </div>
+              )}
             </div>
           )}
-        </div>
+        </>
+      ) : null}
 
-        {isAdding && (
-          <form onSubmit={handleCreateWing} className="mb-4 p-3 rounded-xl border border-primary/30 bg-primary/5 space-y-2">
-            <input
-              type="text"
-              autoFocus
-              required
-              placeholder="Wing name (e.g. Primary Wing)"
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              className="w-full text-sm font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1.5 outline-none focus:border-primary"
-            />
-            <input
-              type="text"
-              placeholder="Classes label (e.g. Grades 1-5)"
-              value={newClassesLabel}
-              onChange={(e) => setNewClassesLabel(e.target.value)}
-              className="w-full text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1.5 outline-none focus:border-primary"
-            />
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setIsAdding(false)}
-                className="px-3 py-1.5 text-xs font-bold text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-lg transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={creating}
-                className="px-3 py-1.5 text-xs font-bold text-white bg-primary hover:bg-primary/90 rounded-lg transition-colors disabled:opacity-50 flex items-center gap-1.5"
-              >
-                {creating && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                Create wing
-              </button>
-            </div>
-          </form>
-        )}
+      {modal ? (
+        <WingModal
+          wing={modal.wing}
+          availableClasses={allClasses}
+          onClose={() => setModal(null)}
+          onSaved={() => {
+            setModal(null);
+            load();
+          }}
+        />
+      ) : null}
 
-        {loading ? (
-          <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-400">
-            <Loader2 className="w-4 h-4 animate-spin" /> Loading…
-          </div>
-        ) : error ? (
-          <p className="text-sm text-rose-500 py-4">{error}</p>
-        ) : wings.length === 0 ? (
-          <p className="text-sm text-slate-400 py-4">No academic wings created yet.</p>
-        ) : (
-          <Reorder.Group axis="y" values={wings} onReorder={handleReorder} className="space-y-3 mb-8">
-            {wings.map((wing) => (
-              <Reorder.Item
-                key={wing._id}
-                value={wing}
-                className="list-none"
-                whileDrag={{ scale: 1.02, boxShadow: "0 12px 28px -8px rgba(79,70,229,0.25)" }}
-              >
-                <div
-                  className={`rounded-xl border transition-all group ${
-                    isEditing
-                      ? "border-primary/30 bg-primary/5"
-                      : activeWingId === wing._id
-                      ? "border-primary bg-primary/5 shadow-sm"
-                      : "border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/30 hover:bg-white dark:hover:bg-slate-800/60 hover:shadow-sm"
-                  }`}
-                >
-                  <div className="p-4 flex items-center justify-between">
-                    <div className="flex items-center gap-2.5 w-full">
-                      {isEditing && (
-                        <GripVertical className="w-4 h-4 text-slate-300 cursor-grab active:cursor-grabbing shrink-0" />
-                      )}
-                      <div className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
-                        <WingIcon iconName={wing.iconName} />
-                      </div>
-                      <div
-                        className="flex-1 cursor-pointer"
-                        onClick={() => !isEditing && setActiveWingId(wing._id === activeWingId ? null : wing._id)}
-                      >
-                        {isEditing ? (
-                          <div className="space-y-2 w-full pr-4">
-                            <input
-                              type="text"
-                              value={wing.name}
-                              onChange={(e) => handleWingChange(wing._id, "name", e.target.value)}
-                              className="w-full text-sm font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 outline-none focus:border-primary"
-                            />
-                            <input
-                              type="text"
-                              value={wing.classesLabel}
-                              onChange={(e) => handleWingChange(wing._id, "classesLabel", e.target.value)}
-                              className="w-full text-xs text-slate-500 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 outline-none focus:border-primary"
-                            />
-                          </div>
-                        ) : (
-                          <>
-                            <h4 className="font-bold text-foreground text-sm group-hover:text-primary transition-colors">
-                              {wing.name}
-                            </h4>
-                            <span className="text-xs text-slate-400 font-medium">{wing.classesLabel}</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-
-                    {isEditing ? (
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(wing._id, wing.slug)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-destructive hover:bg-destructive/10 transition-all shrink-0"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    ) : (
-                      <ChevronRight
-                        onClick={() => setActiveWingId(wing._id === activeWingId ? null : wing._id)}
-                        className={`w-4 h-4 transition-all cursor-pointer shrink-0 ${
-                          activeWingId === wing._id
-                            ? "text-primary rotate-90"
-                            : "text-slate-400 group-hover:text-primary group-hover:translate-x-0.5"
-                        }`}
-                      />
-                    )}
-                  </div>
-
-                  <AnimatePresence>
-                    {!isEditing && activeWingId === wing._id && (
-                      <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: "auto", opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.2, ease: "easeOut" }}
-                        className="overflow-hidden"
-                      >
-                        <div className="px-4 pb-4 pt-1 grid grid-cols-3 gap-2">
-                          <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-2.5 text-center">
-                            <Layers className="w-3.5 h-3.5 text-primary mx-auto mb-1" />
-                            <p className="text-xs font-black text-foreground">{wing.sectionsCount ?? "—"}</p>
-                            <p className="text-[9px] text-slate-400 font-bold uppercase">Sections</p>
-                          </div>
-                          <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-2.5 text-center">
-                            <Users className="w-3.5 h-3.5 text-success mx-auto mb-1" />
-                            <p className="text-xs font-black text-foreground">{wing.studentsCount ?? "—"}</p>
-                            <p className="text-[9px] text-slate-400 font-bold uppercase">Students</p>
-                          </div>
-                          <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-2.5 text-center">
-                            <BookOpen className="w-3.5 h-3.5 text-violet-500 mx-auto mb-1" />
-                            <p className="text-xs font-black text-foreground">{wing.subjectsCount ?? "—"}</p>
-                            <p className="text-[9px] text-slate-400 font-bold uppercase">Subjects</p>
-                          </div>
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-                </div>
-              </Reorder.Item>
-            ))}
-          </Reorder.Group>
-        )}
-      </div>
+      <ConfirmDialog
+        open={!!toDelete}
+        onClose={() => setToDelete(null)}
+        onConfirm={async () => {
+          if (!toDelete) return;
+          await api.deleteWing(toDelete.slug);
+          await load();
+        }}
+        title="Delete this wing?"
+        description={toDelete ? `“${toDelete.name}” is only a grouping — its classes and sections are not deleted.` : ""}
+        confirmLabel="Delete wing"
+        destructive
+      />
     </div>
   );
 }

@@ -15,25 +15,25 @@ import {
 } from "@/components/ui/select";
 
 import { api, ApiError } from "@/lib/api";
+import { useAuthStore } from "@/store/authStore";
+import SubjectPicker from "./SubjectPicker";
+import PermissionPicker from "./PermissionPicker";
 import {
   GENDER_OPTIONS,
-  SUBJECT_OPTIONS,
   QUALIFICATION_OPTIONS,
 } from "./constants";
 import SuccessPanel from "./SuccessPanel";
-
-const EMPLOYEE_ID_PREFIX = "EMP-";
 
 const emptyForm = {
   contactEmail: "",
   firstName: "",
   lastName: "",
-  employeeIdNumber: "",
   gender: "",
   qualification: "",
   customQualification: "",
   experience: "",
   subjects: [],
+  permissions: [],
 };
 
 const OTHER_QUALIFICATION = "Other";
@@ -43,15 +43,12 @@ const QUALIFICATION_SELECT_OPTIONS = [
 ];
 
 export default function CreateTeacherForm({ onAccountCreated }) {
+  const isPrincipal = useAuthStore((st) => st.user?.role === "SCHOOL");
   const [form, setForm] = useState(emptyForm);
   const [experienceError, setExperienceError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [createdAccount, setCreatedAccount] = useState(null);
-
-  const fullEmployeeId = form.employeeIdNumber.trim()
-    ? `${EMPLOYEE_ID_PREFIX}${form.employeeIdNumber.trim()}`
-    : "";
 
   const effectiveQualification =
     form.qualification === OTHER_QUALIFICATION
@@ -66,7 +63,6 @@ export default function CreateTeacherForm({ onAccountCreated }) {
     form.contactEmail.trim() &&
     form.firstName.trim() &&
     form.lastName.trim() &&
-    fullEmployeeId &&
     form.gender &&
     form.qualification &&
     effectiveQualification &&
@@ -85,14 +81,6 @@ export default function CreateTeacherForm({ onAccountCreated }) {
     else if (n > 60) setExperienceError("Experience cannot exceed 60 years.");
     else setExperienceError(null);
   };
-
-  const toggleSubject = (subject) =>
-    setForm((f) => ({
-      ...f,
-      subjects: f.subjects.includes(subject)
-        ? f.subjects.filter((s) => s !== subject)
-        : [...f.subjects, subject],
-    }));
 
   const resetForm = () => {
     setForm(emptyForm);
@@ -116,11 +104,11 @@ export default function CreateTeacherForm({ onAccountCreated }) {
         contactEmail: form.contactEmail.trim(),
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
-        employeeId: fullEmployeeId,
         gender: form.gender,
         qualification: effectiveQualification,
         experience: Number(form.experience) || 0,
         subjects: form.subjects,
+        permissions: isPrincipal ? form.permissions : undefined,
       });
 
       const data = res.data || res;
@@ -129,6 +117,9 @@ export default function CreateTeacherForm({ onAccountCreated }) {
         alias: data.alias,
         slug: data.slug,
         contactEmail: data.contactEmail,
+        temporaryPassword: data.temporaryPassword,
+        employeeId: data.employeeId,
+        emailSent: data.emailSent,
       });
       if (onAccountCreated) onAccountCreated();
     } catch (err) {
@@ -165,7 +156,7 @@ export default function CreateTeacherForm({ onAccountCreated }) {
           </div>
           <p className="text-[11px] text-slate-500">
             Verification email will be sent here. The teacher logs in with a
-            generated alias (e.g. <code>edna.krabappel.a3f9k1b4@edusphere.app</code>).
+            generated alias (e.g. <code>edna.krabappel.a3f9k1b4@your-institution.edu</code>).
           </p>
         </div>
 
@@ -195,23 +186,8 @@ export default function CreateTeacherForm({ onAccountCreated }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <Label htmlFor="t-employeeId">Employee ID</Label>
-          <div className="flex items-stretch rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden focus-within:ring-2 focus-within:ring-indigo-500">
-            <span className="flex items-center px-3 text-sm font-medium bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700 select-none">
-              {EMPLOYEE_ID_PREFIX}
-            </span>
-            <Input
-              id="t-employeeId"
-              value={form.employeeIdNumber}
-              onChange={(e) =>
-                setField("employeeIdNumber")(
-                  e.target.value.replace(/\s/g, "")
-                )
-              }
-              placeholder="101"
-              required
-              className="border-0 rounded-none focus-visible:ring-0"
-            />
-          </div>
+          <Input id="t-employeeId" value="Generated automatically" disabled />
+          <p className="text-[11px] text-slate-500">A unique ID is assigned when the account is created.</p>
         </div>
 
         <div className="space-y-1.5">
@@ -287,28 +263,11 @@ export default function CreateTeacherForm({ onAccountCreated }) {
         </div>
       </div>
 
-      <div className="space-y-1.5">
-        <Label>Subjects</Label>
-        <div className="flex flex-wrap gap-2">
-          {SUBJECT_OPTIONS.map((subject) => {
-            const active = form.subjects.includes(subject);
-            return (
-              <button
-                key={subject}
-                type="button"
-                onClick={() => toggleSubject(subject)}
-                className={`text-xs font-medium px-3 py-1.5 rounded-lg border transition-colors ${
-                  active
-                    ? "bg-indigo-600 border-indigo-600 text-white"
-                    : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-300"
-                }`}
-              >
-                {subject}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <SubjectPicker value={form.subjects} onChange={setField("subjects")} />
+
+      {isPrincipal && (
+        <PermissionPicker value={form.permissions} onChange={setField("permissions")} />
+      )}
 
       {error && (
         <div className="rounded-xl border border-rose-300 bg-rose-50 dark:bg-rose-500/10 dark:border-rose-500/30 px-3.5 py-2.5 text-xs text-rose-600 dark:text-rose-400">

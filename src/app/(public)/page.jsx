@@ -3,15 +3,15 @@
 import React from "react";
 
 // Importing the new SaaS components
-import MarketingNavbar from "@/components/landing/MarketingNavbar";
-import Hero from "@/components/landing/Hero";
-import ClientsMarquee from "@/components/landing/ClientsMarquee";
-import ServicesSection from "@/components/landing/ServicesSection";
-import FeaturesGrid from "@/components/landing/FeaturesGrid";
-import StatsCounter from "@/components/landing/StatsCounter";
-import Testimonials from "@/components/landing/Testimonials";
-import CTABanner from "@/components/landing/CTABanner";
-import Footer from "@/components/landing/Footer";
+import MarketingNavbar from "@/components/pages/(public)/homePage/MarketingNavbar";
+import Hero from "@/components/pages/(public)/homePage/Hero";
+import ClientsMarquee from "@/components/pages/(public)/homePage/ClientsMarquee";
+import ServicesSection from "@/components/pages/(public)/homePage/ServicesSection";
+import FeaturesGrid from "@/components/pages/(public)/homePage/FeaturesGrid";
+import StatsCounter from "@/components/pages/(public)/homePage/StatsCounter";
+import Testimonials from "@/components/pages/(public)/homePage/Testimonials";
+import CTABanner from "@/components/pages/(public)/homePage/CTABanner";
+import Footer from "@/components/pages/(public)/homePage/Footer";
 
 export default function SaaSLandingPage() {
   return (

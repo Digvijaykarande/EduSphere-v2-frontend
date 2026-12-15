@@ -4,9 +4,13 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { UserPlus, MoreVertical, Trash2, GripVertical, Loader2, CalendarClock } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
 import TimetableBuilderModal from "./TimetableBuilderModal";
+import { ROLE_META } from "./AllocateTeacherModal";
+
+const TEACHING = ["SUBJECT_TEACHER", "CO_TEACHER"];
 
 // Groups flat TeacherAssignment rows (one per teacher+section) into one
-// card per teacher, with each section+subjects combo shown as a chip.
+// card per teacher. Every subject they teach and every other role they hold
+// (class teacher, mentor, co-teacher) becomes a chip.
 function groupByTeacher(assignments) {
   const map = new Map();
   for (const a of assignments) {
@@ -22,13 +26,30 @@ function groupByTeacher(assignments) {
     }
     const section = a.sectionId;
     const sectionLabel = section ? `${section.gradeClass} - ${section.section}` : "Unknown section";
-    for (const subject of a.subjects) {
-      map.get(teacher._id).chips.push({
-        assignmentId: a._id,
+    const roles = a.roles?.length ? a.roles : ["SUBJECT_TEACHER"];
+    const group = map.get(teacher._id);
+
+    for (const subject of a.subjects || []) {
+      group.chips.push({
+        key: `${a._id}-s-${subject}`,
+        kind: "subject",
+        assignment: a,
         label: `${sectionLabel} (${subject})`,
         sectionId: section?._id,
         sectionLabel,
         subject,
+      });
+    }
+    for (const role of roles) {
+      if (role === "SUBJECT_TEACHER") continue;
+      group.chips.push({
+        key: `${a._id}-r-${role}`,
+        kind: "role",
+        role,
+        assignment: a,
+        label: `${sectionLabel} · ${ROLE_META[role]?.label || role}`,
+        sectionId: section?._id,
+        sectionLabel,
       });
     }
   }
@@ -80,26 +101,25 @@ export default function TeacherAllocation({ refreshKey, onAllocateNew }) {
     setOpenMenuId(openMenuId === id ? null : id);
   };
 
-  // Removes a single section+subject chip. Since one TeacherAssignment row
-  // holds ALL subjects for a (teacher, section) pair, removing a chip either
-  // drops one subject from that row (PATCH) or deletes the row entirely if
-  // it was the last subject.
-  async function removeChip(teacherId, assignmentId, chipLabel) {
-    setRemovingId(assignmentId);
+  // Removes one chip: a subject, or a role such as mentor. A (teacher, section)
+  // row is deleted when nothing is left on it.
+  async function removeChip(chip) {
+    const row = chip.assignment;
+    setRemovingId(row._id);
     try {
-      // Re-derive which subject this chip represents and how many chips
-      // share the same assignmentId, from current state.
-      const group = teachers.find((t) => t.teacherId === teacherId);
-      const siblingChips = group ? group.chips.filter((c) => c.assignmentId === assignmentId) : [];
-
-      if (siblingChips.length <= 1) {
-        await api.deleteAssignment(assignmentId);
+      let roles = [...(row.roles?.length ? row.roles : ["SUBJECT_TEACHER"])];
+      let subjects = [...(row.subjects || [])];
+      if (chip.kind === "subject") {
+        subjects = subjects.filter((x) => x !== chip.subject);
+        if (subjects.length === 0) roles = roles.filter((r) => !TEACHING.includes(r));
       } else {
-        const remainingSubjects = siblingChips
-          .filter((c) => c.label !== chipLabel)
-          .map((c) => c.label.match(/\(([^)]+)\)$/)?.[1])
-          .filter(Boolean);
-        await api.updateAssignment(assignmentId, { subjects: remainingSubjects });
+        roles = roles.filter((r) => r !== chip.role);
+        if (!roles.some((r) => TEACHING.includes(r))) subjects = [];
+      }
+      if (roles.length === 0) {
+        await api.deleteAssignment(row._id);
+      } else {
+        await api.updateAssignment(row._id, { roles, subjects });
       }
       await loadAssignments();
     } catch (err) {
@@ -113,7 +133,7 @@ export default function TeacherAllocation({ refreshKey, onAllocateNew }) {
   async function removeAllForTeacher(teacherId) {
     const group = teachers.find((t) => t.teacherId === teacherId);
     if (!group) return;
-    const uniqueAssignmentIds = [...new Set(group.chips.map((c) => c.assignmentId))];
+    const uniqueAssignmentIds = [...new Set(group.chips.map((c) => c.assignment._id))];
     setRemovingId(teacherId);
     try {
       await Promise.all(uniqueAssignmentIds.map((id) => api.deleteAssignment(id)));
@@ -201,18 +221,23 @@ export default function TeacherAllocation({ refreshKey, onAllocateNew }) {
 
               {/* Assigned Classes */}
               <div className="pt-4 border-t border-slate-200/60 dark:border-slate-700/60">
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Assigned Classes</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Classes &amp; roles</p>
                 <div className="flex flex-wrap gap-1.5">
-                  {t.chips.map((chip, idx) => (
+                  {t.chips.map((chip) => (
                     <span
-                      key={`${chip.assignmentId}-${idx}`}
-                      className="text-xs font-semibold px-2.5 py-1 rounded-lg border flex items-center gap-1.5 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+                      key={chip.key}
+                      className={`text-xs font-semibold px-2.5 py-1 rounded-lg border flex items-center gap-1.5 ${
+                        chip.kind === "role"
+                          ? "bg-primary/5 border-primary/30 text-primary"
+                          : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+                      }`}
                     >
                       {chip.label}
                       <button
                         type="button"
-                        onClick={() => removeChip(t.teacherId, chip.assignmentId, chip.label)}
-                        disabled={removingId === chip.assignmentId}
+                        aria-label={`Remove ${chip.label}`}
+                        onClick={() => removeChip(chip)}
+                        disabled={removingId === chip.assignment._id}
                         className="hover:text-destructive transition-colors disabled:opacity-40"
                       >
                         ×
@@ -238,7 +263,7 @@ export default function TeacherAllocation({ refreshKey, onAllocateNew }) {
             <span className="text-sm font-bold text-slate-600 dark:text-slate-300 group-hover:text-primary transition-colors">
               Allocate new teacher
             </span>
-            <span className="text-[11px] text-slate-400 mt-1">Assign faculty to a subject & section</span>
+            <span className="text-[11px] text-slate-400 mt-1">Assign a teaching, class-teacher or mentor role</span>
           </button>
         </div>
       )}
@@ -252,7 +277,7 @@ export default function TeacherAllocation({ refreshKey, onAllocateNew }) {
           teacherName={timetableTeacher.name}
           counterparts={Object.values(
             timetableTeacher.chips.reduce((acc, chip) => {
-              if (!chip.sectionId) return acc;
+              if (!chip.sectionId || chip.kind !== "subject") return acc;
               if (!acc[chip.sectionId]) acc[chip.sectionId] = { id: chip.sectionId, label: chip.sectionLabel, subjects: [] };
               acc[chip.sectionId].subjects.push(chip.subject);
               return acc;

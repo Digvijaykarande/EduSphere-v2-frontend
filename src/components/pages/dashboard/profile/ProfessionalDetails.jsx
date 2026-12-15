@@ -1,7 +1,7 @@
 import React from "react";
 import { Lock } from "lucide-react";
 
-export default function ProfessionalDetails({ seed }) {
+export default function ProfessionalDetails({ seed, editable = false }) {
   return (
     <div className="p-6 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/60 dark:border-slate-800/80 shadow-sm space-y-6">
       <div className="flex items-center justify-between">
@@ -10,7 +10,7 @@ export default function ProfessionalDetails({ seed }) {
             Employment Details
           </h3>
           <p className="text-[11px] text-slate-400 dark:text-slate-500">
-            Managed by administration.
+            {editable ? "Edit these in your personal details." : "Managed by administration."}
           </p>
         </div>
         <div className="p-1.5 bg-slate-50 dark:bg-slate-800 rounded-lg text-slate-400">
@@ -19,7 +19,10 @@ export default function ProfessionalDetails({ seed }) {
       </div>
 
       <div className="space-y-4">
-        {seed.stats.map((s) => (
+        {(seed.stats || []).length === 0 && (
+          <p className="text-xs text-slate-400">No details on record yet.</p>
+        )}
+        {(seed.stats || []).map((s) => (
           <div key={s.label} className="flex justify-between items-center py-2 border-b border-slate-50 dark:border-slate-800/50 last:border-0">
             <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
               {s.label}
@@ -31,9 +34,9 @@ export default function ProfessionalDetails({ seed }) {
         ))}
       </div>
 
-      {seed.chips && (
+      {seed.chips && Object.values(seed.chips).some((v) => v.length > 0) && (
         <div className="pt-4 border-t border-slate-100 dark:border-slate-800/60 space-y-4">
-          {Object.entries(seed.chips).map(([label, values]) => (
+          {Object.entries(seed.chips).filter(([, values]) => values.length > 0).map(([label, values]) => (
             <div key={label} className="space-y-2">
               <span className="block text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                 {label}

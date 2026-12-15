@@ -15,6 +15,8 @@ import {
 } from "@/components/ui/select";
 
 import { api, ApiError } from "@/lib/api";
+import { useAuthStore } from "@/store/authStore";
+import PermissionPicker from "./PermissionPicker";
 import {
   GENDER_OPTIONS,
   QUALIFICATION_OPTIONS,
@@ -23,14 +25,12 @@ import {
 } from "./constants";
 import SuccessPanel from "./SuccessPanel";
 
-const EMPLOYEE_ID_PREFIX = "STF-";
 const OTHER_STAFF_TYPE = "OTHER";
 
 const emptyForm = {
   contactEmail: "",
   firstName: "",
   lastName: "",
-  employeeIdNumber: "",
   gender: "",
   staffType: "",
   customTitle: "",
@@ -38,6 +38,7 @@ const emptyForm = {
   customQualification: "",
   experience: "",
   department: "",
+  permissions: [],
 };
 
 const OTHER_QUALIFICATION = "Other";
@@ -47,15 +48,12 @@ const QUALIFICATION_SELECT_OPTIONS = [
 ];
 
 export default function CreateStaffForm({ onAccountCreated }) {
+  const isPrincipal = useAuthStore((st) => st.user?.role === "SCHOOL");
   const [form, setForm] = useState(emptyForm);
   const [experienceError, setExperienceError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [createdAccount, setCreatedAccount] = useState(null);
-
-  const fullEmployeeId = form.employeeIdNumber.trim()
-    ? `${EMPLOYEE_ID_PREFIX}${form.employeeIdNumber.trim()}`
-    : "";
 
   const effectiveQualification =
     form.qualification === OTHER_QUALIFICATION
@@ -75,7 +73,6 @@ export default function CreateStaffForm({ onAccountCreated }) {
     form.contactEmail.trim() &&
     form.firstName.trim() &&
     form.lastName.trim() &&
-    fullEmployeeId &&
     form.gender &&
     form.staffType &&
     effectiveTitle &&
@@ -112,13 +109,13 @@ export default function CreateStaffForm({ onAccountCreated }) {
         contactEmail: form.contactEmail.trim(),
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
-        employeeId: fullEmployeeId,
         gender: form.gender,
         staffType: form.staffType,
         customTitle: isCustomTitleRequired ? form.customTitle.trim() : undefined,
         qualification: effectiveQualification || undefined,
         experience: Number(form.experience) || 0,
         department: form.department || undefined,
+        permissions: isPrincipal ? form.permissions : undefined,
       });
 
       const data = res.data || res;
@@ -127,6 +124,9 @@ export default function CreateStaffForm({ onAccountCreated }) {
         alias: data.alias,
         slug: data.slug,
         contactEmail: data.contactEmail,
+        temporaryPassword: data.temporaryPassword,
+        employeeId: data.employeeId,
+        emailSent: data.emailSent,
       });
       if (onAccountCreated) onAccountCreated();
     } catch (err) {
@@ -231,21 +231,8 @@ export default function CreateStaffForm({ onAccountCreated }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <Label htmlFor="st-employeeId">Employee ID</Label>
-          <div className="flex items-stretch rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden focus-within:ring-2 focus-within:ring-indigo-500">
-            <span className="flex items-center px-3 text-sm font-medium bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700 select-none">
-              {EMPLOYEE_ID_PREFIX}
-            </span>
-            <Input
-              id="st-employeeId"
-              value={form.employeeIdNumber}
-              onChange={(e) =>
-                setField("employeeIdNumber")(e.target.value.replace(/\s/g, ""))
-              }
-              placeholder="201"
-              required
-              className="border-0 rounded-none focus-visible:ring-0"
-            />
-          </div>
+          <Input id="st-employeeId" value="Generated automatically" disabled />
+          <p className="text-[11px] text-slate-500">A unique ID is assigned when the account is created.</p>
         </div>
 
         <div className="space-y-1.5">
@@ -334,6 +321,10 @@ export default function CreateStaffForm({ onAccountCreated }) {
           />
         )}
       </div>
+
+      {isPrincipal && (
+        <PermissionPicker value={form.permissions} onChange={setField("permissions")} />
+      )}
 
       {error && (
         <div className="rounded-xl border border-rose-300 bg-rose-50 dark:bg-rose-500/10 dark:border-rose-500/30 px-3.5 py-2.5 text-xs text-rose-600 dark:text-rose-400">

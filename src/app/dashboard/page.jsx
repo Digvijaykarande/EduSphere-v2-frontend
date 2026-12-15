@@ -13,6 +13,7 @@ import {
   TeacherOverview,
   StudentOverview,
 } from "@/components/pages/dashboard/dashboardpage/RoleOverviews";
+import StaffHome from "@/components/pages/dashboard/StaffHome";
 import AdminOverview from "@/components/pages/dashboard/admin/AdminOverview";
 import { useDashboardData } from "@/components/pages/dashboard/dashboardpage/useDashboardData";
 import {
@@ -28,6 +29,7 @@ export default function DashboardHub() {
 
   // The platform admin has no institution: show the platform overview.
   if (role === "SUPER_ADMIN") return <AdminOverview />;
+  if (role === "STAFF") return <StaffHome />;
   return <InstitutionDashboard user={user} role={role} />;
 }
 

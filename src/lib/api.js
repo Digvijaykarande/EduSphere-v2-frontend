@@ -484,6 +484,7 @@ export const api = {
   // --- Platform admin (SUPER_ADMIN only) ---
   getAdminCatalog: () => request("/api/admin/catalog"),
   getAdminOverview: () => request("/api/admin/overview"),
+  previewAdminSchoolCode: (params) => request("/api/admin/schools/preview-code", { query: params }),
   getAdminSchools: (params) => request("/api/admin/schools", { query: params }),
   getAdminSchool: (slug) => request(`/api/admin/schools/${slug}`),
   createAdminSchool: (payload) => request("/api/admin/schools", { method: "POST", body: payload }),
@@ -508,4 +509,22 @@ export const api = {
   updateAdminSettings: (payload) =>
     request("/api/admin/settings", { method: "PATCH", body: payload }),
   getAdminAudit: (params) => request("/api/admin/audit", { query: params }),
+
+  // --- Notifications / search / profile ---
+  getNotifications: () => request("/api/notifications"),
+  markNotificationRead: (id) => request(`/api/notifications/${id}/read`, { method: "POST" }),
+  markAllNotificationsRead: () => request("/api/notifications/read-all", { method: "POST" }),
+  globalSearch: (q) => request("/api/search", { query: { q } }),
+  getMyProfile: () => request("/api/auth/profile"),
+  updateMyProfile: (payload) => request("/api/auth/profile", { method: "PATCH", body: payload }),
+
+  // --- Academic structure / subjects / permissions / account form options ---
+  getAcademicStructure: () => request("/api/school/structure"),
+  getSubjectCatalog: () => request("/api/school/subjects"),
+  getSectionOptions: () => request("/api/school/section-options"),
+  setAccountPermissions: (kind, slug, permissions) =>
+    request(`/api/school/${kind === "teacher" ? "teachers" : "staff"}/${slug}/permissions`, {
+      method: "PUT",
+      body: { permissions },
+    }),
 };

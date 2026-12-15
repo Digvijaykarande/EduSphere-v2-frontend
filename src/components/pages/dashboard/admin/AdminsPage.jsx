@@ -132,6 +132,7 @@ export default function AdminsPage() {
         open={!!toggle}
         onClose={() => setToggle(null)}
         onConfirm={async () => {
+          if (!toggle) return;
           await api.setAdminUserStatus(toggle.slug, !toggle.isActive);
           load();
         }}

@@ -1,4 +1,5 @@
 "use client";
+import { NativeSelect } from "@/components/ui/native-select";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
@@ -331,11 +332,10 @@ export default function ClassPerformancePage() {
         </div>
         {sections.length > 0 && needsClass && (
           <div className="relative sm:w-52">
-            <select value={sectionId} onChange={(e) => changeSection(e.target.value)} aria-label="Select class"
+            <NativeSelect value={sectionId} onChange={(e) => changeSection(e.target.value)} aria-label="Select class"
               className="w-full h-10 appearance-none rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-4 pr-9 text-sm font-bold text-foreground shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary cursor-pointer">
               {sections.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-            </select>
-            <ChevronDown size={15} className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </NativeSelect>
           </div>
         )}
       </div>

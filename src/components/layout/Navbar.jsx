@@ -7,8 +7,8 @@ import { useSidebarStore } from "@/store/use-sidebar-store";
 import { useAuthStore } from "@/store/authStore";
 import { useThemeStore } from "@/store/use-theme-store";
 import NotificationsPanel from "@/components/pages/dashboard/NotificationsPanel";
-import { seedNotifications } from "@/components/pages/dashboard/notifications.utils";
-import { Input } from "@/components/ui/input";
+import GlobalSearch from "@/components/layout/GlobalSearch";
+import { useNotificationStore } from "@/store/notificationStore";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -22,7 +22,6 @@ import {
 import {
   Menu,
   Bell,
-  Search,
   ChevronDown,
   LogOut,
   User as UserIcon,
@@ -45,7 +44,12 @@ export default function Navbar() {
   const toggleTheme = useThemeStore((state) => state.toggleTheme);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [notifications, setNotifications] = useState(seedNotifications);
+  const notifications = useNotificationStore((s) => s.items);
+  const unreadCount = useNotificationStore((s) => s.unread);
+  const fetchNotifications = useNotificationStore((s) => s.fetch);
+  const markRead = useNotificationStore((s) => s.markRead);
+  const markAllRead = useNotificationStore((s) => s.markAllRead);
+  const resetNotifications = useNotificationStore((s) => s.reset);
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
@@ -83,13 +87,23 @@ export default function Navbar() {
     }
   };
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
-  const markAllRead = () =>
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
-  const markRead = (id) =>
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-    );
+  // Load real notifications and refresh them every minute. The platform
+  // admin has no institution, hence no notifications.
+  useEffect(() => {
+    if (!user || user.role === "SUPER_ADMIN") {
+      resetNotifications();
+      return undefined;
+    }
+    fetchNotifications();
+    const t = setInterval(fetchNotifications, 60_000);
+    return () => clearInterval(t);
+  }, [user, fetchNotifications, resetNotifications]);
+
+  const openNotification = (n) => {
+    markRead(n._id);
+    setNotifOpen(false);
+    if (n.link) router.push(n.link);
+  };
 
   return (
     <header className="h-[76px] shrink-0 border-b border-slate-200/70 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm flex items-center justify-between gap-4 px-6 md:px-8 z-10 select-none">
@@ -105,14 +119,7 @@ export default function Navbar() {
           <Menu size={20} />
         </Button>
 
-        <div className="relative w-full hidden sm:block">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
-          <Input
-            type="text"
-            placeholder="Search students, classes…"
-            className="pl-10 py-2.5 bg-[#f5f6fb] dark:bg-slate-800/60 rounded-xl"
-          />
-        </div>
+        <GlobalSearch />
       </div>
 
       {/* Right: utilities */}
@@ -145,8 +152,9 @@ export default function Navbar() {
           {notifOpen && (
             <NotificationsPanel
               notifications={notifications}
+              unread={unreadCount}
               onMarkAllRead={markAllRead}
-              onMarkRead={markRead}
+              onOpen={openNotification}
               onClose={() => setNotifOpen(false)}
             />
           )}

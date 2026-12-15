@@ -1,4 +1,5 @@
 "use client";
+import { NativeSelect } from "@/components/ui/native-select";
 
 import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
@@ -109,12 +110,11 @@ function Detail({ teacher, onBack }) {
         <h2 className="text-lg font-bold text-foreground flex-1 min-w-0 truncate">{teacher.name}</h2>
         {d?.periods?.length > 0 && (
           <div className="relative">
-            <select value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Filter by month"
+            <NativeSelect value={period} onChange={(e) => setPeriod(e.target.value)} aria-label="Filter by month"
               className="h-9 appearance-none rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-4 pr-9 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer">
               <option value="">All months</option>
               {d.periods.map((p) => <option key={p} value={p}>{periodLabel(p)}</option>)}
-            </select>
-            <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </NativeSelect>
           </div>
         )}
       </div>

@@ -28,18 +28,32 @@ import {
 } from "lucide-react";
 
 // Add allowedRoles: ['admin', 'school', 'teacher', 'student']
-const navItems = [
+/** Which sidebar entries this user may see (role, delegated permission, module switch). */
+export function visibleNavItems(user) {
+  if (!user) return [];
+  const role = (user.role || "").toLowerCase();
+  const perms = user.permissions || [];
+  const modules = user.school?.modules;
+  return NAV_ITEMS.filter(
+    (item) =>
+      (item.allowedRoles.includes(role) || (item.permission && perms.includes(item.permission))) &&
+      !(item.module && modules && modules[item.module] === false)
+  );
+}
+
+export const NAV_ITEMS = [
   { 
     label: "Dashboard", 
     href: "/dashboard", 
     icon: LayoutDashboard, 
-    allowedRoles: ["admin", "school", "teacher", "student"] 
+    allowedRoles: ["admin", "school", "teacher", "student", "staff"] 
   },
   { 
     label: "Insert", 
     href: "/dashboard/insert", 
     icon: Database, 
-    allowedRoles: ["admin", "school", "teacher"] // Hidden for student
+    permission: "MANAGE_ACCOUNTS",
+    allowedRoles: ["school", "teacher"] // Staff see it only when the principal grants MANAGE_ACCOUNTS
   },
   { 
     label: "Attendance", 
@@ -53,7 +67,8 @@ const navItems = [
     href: "/dashboard/academics",
     module: "academics", 
     icon: GraduationCap, 
-    allowedRoles: ["admin", "school", "teacher", "student"] 
+    permission: "MANAGE_ACADEMICS",
+    allowedRoles: ["school", "teacher", "student"] 
   },
   { 
     label: "Class Performance", 
@@ -81,8 +96,10 @@ const navItems = [
     href: "/dashboard/events",
     module: "events", 
     icon: Calendar, 
-    allowedRoles: ["admin", "school", "teacher", "student"] 
+    allowedRoles: ["admin", "school", "teacher", "student", "staff"] 
   },
+
+  { label: "Settings", href: "/dashboard/settings", icon: Settings, allowedRoles: ["school", "teacher", "student", "staff"] },
 
   // ---- Platform admin (super_admin) ----
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard, allowedRoles: ["super_admin"] },
@@ -174,16 +191,10 @@ export default function Sidebar() {
   const userRole = user?.role?.toLowerCase();
 
   // Filter items according to the user's role
-  const visibleNavItems = useMemo(() => {
+  const items = useMemo(() => {
     if (!userRole) return [];
-    // Hide modules the platform admin has switched off for this institution.
-    const modules = user?.school?.modules;
-    return navItems.filter(
-      (item) =>
-        item.allowedRoles.includes(userRole) &&
-        !(item.module && modules && modules[item.module] === false)
-    );
-  }, [userRole, user?.school?.modules]);
+    return visibleNavItems(user);
+  }, [user]);
 
   const handleSignOut = () => {
     logout?.();
@@ -255,7 +266,7 @@ export default function Sidebar() {
           </button>
         )}
 
-        <NavList pathname={pathname} isOpen={isOpen} items={visibleNavItems} />
+        <NavList pathname={pathname} isOpen={isOpen} items={items} />
         <SignOutButton isOpen={isOpen} onSignOut={handleSignOut} />
       </motion.aside>
 
@@ -301,7 +312,7 @@ export default function Sidebar() {
                 </button>
               </div>
 
-              <NavList pathname={pathname} isOpen={true} onNavigate={toggleSidebar} items={visibleNavItems} />
+              <NavList pathname={pathname} isOpen={true} onNavigate={toggleSidebar} items={items} />
               <SignOutButton isOpen={true} onSignOut={handleSignOut} />
             </motion.aside>
           </div>

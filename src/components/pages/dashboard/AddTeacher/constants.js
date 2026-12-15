@@ -29,18 +29,27 @@ export const QUALIFICATION_OPTIONS = [
   "NET/SET Qualified",
 ];
 
-// TODO: replace with GET /api/school/classes (or similar) once the
-// backend exposes school-specific class/section data.
-export const CLASS_OPTIONS = [
-  "Nursery",
-  "LKG",
-  "UKG",
-  "1", "2", "3", "4", "5",
-  "6", "7", "8", "9", "10",
-  "11", "12",
+/**
+ * Extra authorities a principal can delegate. Keys must match the backend
+ * PERMISSIONS (src/models/constants.js).
+ */
+export const PERMISSION_OPTIONS = [
+  {
+    key: "MANAGE_ACCOUNTS",
+    label: "Manage accounts",
+    description: "Create & edit student, teacher and staff accounts, view and reset passwords (cannot delete).",
+  },
+  {
+    key: "MANAGE_ACADEMICS",
+    label: "Plan academics",
+    description: "Create classes & sections, wings, allocate teachers and build timetables.",
+  },
+  {
+    key: "MANAGE_EVENTS",
+    label: "Manage events",
+    description: "Create, edit and delete events on the institution calendar.",
+  },
 ];
-
-export const SECTION_OPTIONS = ["A", "B", "C", "D"];
 
 /**
  * Non-teaching staff sub-roles. Value must match backend STAFF_TYPES

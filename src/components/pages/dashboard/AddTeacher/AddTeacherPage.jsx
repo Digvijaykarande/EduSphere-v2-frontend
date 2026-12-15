@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useAuthStore } from "@/store/authStore";
 import { AnimatePresence, motion } from "framer-motion";
 import { UserPlus, FileSpreadsheet } from "lucide-react";
 
@@ -17,15 +19,23 @@ const FORM_BY_ROLE = {
 };
 
 export default function AddTeacherPage() {
-  const [activeMainTab, setActiveMainTab] = useState("create"); // "create" | "credentials"
-  const [selectedRole, setSelectedRole] = useState("teacher"); // "teacher" | "student" | "staff"
+  const params = useSearchParams();
+  const user = useAuthStore((st) => st.user);
+  // Principal + anyone holding MANAGE_ACCOUNTS can create every account type;
+  // a plain teacher can only enrol students into their own class.
+  const canManagePeople =
+    user?.role === "SCHOOL" || (user?.permissions || []).includes("MANAGE_ACCOUNTS");
+  const qTab = params.get("tab"); // deep link from global search: ?tab=students&q=Name
+  const qSearch = params.get("q") || "";
+  const [activeMainTab, setActiveMainTab] = useState(qTab ? "credentials" : "create"); // "create" | "credentials"
+  const [selectedRole, setSelectedRole] = useState(canManagePeople ? "teacher" : "student"); // "teacher" | "student" | "staff"
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
   const handleAccountCreated = () => {
     setRefreshTrigger((prev) => prev + 1);
   };
 
-  const ActiveForm = FORM_BY_ROLE[selectedRole] || CreateTeacherForm;
+  const ActiveForm = FORM_BY_ROLE[canManagePeople ? selectedRole : "student"] || CreateStudentForm;
 
   return (
     <div className="max-w-5xl mx-auto space-y-8">
@@ -72,10 +82,12 @@ export default function AddTeacherPage() {
 
       {activeMainTab === "create" ? (
         <div className="space-y-8">
-          <AccountTypeCards
-            activeKey={selectedRole}
-            onSelect={setSelectedRole}
-          />
+          {canManagePeople ? (
+            <AccountTypeCards
+              activeKey={selectedRole}
+              onSelect={setSelectedRole}
+            />
+          ) : null}
 
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 md:p-8">
             <AnimatePresence mode="wait">
@@ -93,7 +105,7 @@ export default function AddTeacherPage() {
         </div>
       ) : (
         <div className="space-y-4">
-          <CredentialTable refreshTrigger={refreshTrigger} />
+          <CredentialTable refreshTrigger={refreshTrigger} initialTab={qTab || undefined} initialSearch={qSearch} />
         </div>
       )}
     </div>

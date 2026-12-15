@@ -4,7 +4,11 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
 
-export default function RoleGuard({ children, allowedRoles = [] }) {
+/**
+ * Gate a page by role. `permission` additionally lets through anyone the
+ * principal delegated that authority to (e.g. a staff member with MANAGE_ACCOUNTS).
+ */
+export default function RoleGuard({ children, allowedRoles = [], permission }) {
   const router = useRouter();
   const { user, hydrated, fetchMe } = useAuthStore();
 
@@ -15,7 +19,10 @@ export default function RoleGuard({ children, allowedRoles = [] }) {
   }, [hydrated, fetchMe]);
 
   const userRole = user?.role?.toLowerCase();
-  const isAuthorized = user && allowedRoles.map((r) => r.toLowerCase()).includes(userRole);
+  const isAuthorized =
+    user &&
+    (allowedRoles.map((r) => r.toLowerCase()).includes(userRole) ||
+      (permission && (user.permissions || []).includes(permission)));
 
   useEffect(() => {
     // Only redirect once state is hydrated and user is NOT authorized

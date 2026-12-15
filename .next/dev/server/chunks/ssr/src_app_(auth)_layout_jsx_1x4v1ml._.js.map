@@ -1,0 +1,6 @@
+{
+  "version": 3,
+  "sources": [],
+  "sections": [
+    {"offset": {"line": 4, "column": 0}, "map": {"version":3,"sources":["file:///D:/Edusphare-OG/frontend/src/app/%28auth%29/layout.jsx"],"sourcesContent":["export default function AuthLayout({ children }) {\n  return <>{children}</>;\n}"],"names":["AuthLayout","children"],"mappings":";;;;;;AAAe,SAASA,WAAW,EAAEC,QAAQ,EAAE;IAC7C,qBAAO;kBAAGA;;AACZ"}}]
+}

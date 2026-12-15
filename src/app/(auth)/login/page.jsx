@@ -14,7 +14,6 @@ import {
   CheckCircle,
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
-import DemoCredentials from "./DemoCredentials";
 
 function LoginForm() {
   const router = useRouter();
@@ -28,12 +27,6 @@ function LoginForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [formError, setFormError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
-
-  const fillDemo = ({ email, password }) => {
-    setFormData({ email, password });
-    setFormError("");
-    setSuccessMsg("");
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -209,8 +202,6 @@ function LoginForm() {
               </span>
             </div>
           </div>
-
-          <DemoCredentials onFill={fillDemo} />
         </div>
 
         {/* Return to Home link */}

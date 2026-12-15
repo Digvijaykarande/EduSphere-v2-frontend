@@ -14,6 +14,7 @@ import {
   Eye,
   EyeOff,
   FileSpreadsheet,
+  ShieldCheck,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,8 @@ import {
 } from "@/components/ui/table";
 import { api, ApiError } from "@/lib/api";
 import ConfirmDeleteModal from "./ConfirmDeleteModal";
+import PermissionsModal from "./PermissionsModal";
+import { useAuthStore } from "@/store/authStore";
 import Pagination from "./Pagination";
 import { STAFF_TYPE_OPTIONS } from "./constants";
 
@@ -107,13 +110,18 @@ function CopyButton({ value, id, copiedId, onCopy, label = "Copy to clipboard" }
   );
 }
 
-export default function CredentialTable({ refreshTrigger }) {
-  const [activeTab, setActiveTab] = useState("teachers");
+export default function CredentialTable({ refreshTrigger, initialTab, initialSearch = "" }) {
+  const user = useAuthStore((st) => st.user);
+  const isPrincipal = user?.role === "SCHOOL";
+  // Principal and delegates see everyone; a plain teacher only sees their own students.
+  const canSeePeople = isPrincipal || (user?.permissions || []).includes("MANAGE_ACCOUNTS");
+  const [activeTab, setActiveTab] = useState(initialTab || (canSeePeople ? "teachers" : "students"));
+  const [permTarget, setPermTarget] = useState(null);
   const [teachers, setTeachers] = useState({ items: [], total: 0 });
   const [students, setStudents] = useState({ items: [], total: 0 });
   const [staff, setStaff] = useState({ items: [], total: 0 });
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [page, setPage] = useState(1);
   const [copiedId, setCopiedId] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -124,10 +132,11 @@ export default function CredentialTable({ refreshTrigger }) {
   const fetchAccounts = async () => {
     setLoading(true);
     try {
+      const none = Promise.resolve({ data: { items: [], total: 0 } });
       const [tRes, sRes, stRes] = await Promise.allSettled([
-        api.getTeachers({ search, page, limit: PAGE_SIZE }),
+        canSeePeople ? api.getTeachers({ search, page, limit: PAGE_SIZE }) : none,
         api.getStudents({ search, page, limit: PAGE_SIZE }),
-        api.getStaff({ search, page, limit: PAGE_SIZE }),
+        canSeePeople ? api.getStaff({ search, page, limit: PAGE_SIZE }) : none,
       ]);
       if (tRes.status === "fulfilled") {
         const data = tRes.value?.data || {};
@@ -232,7 +241,7 @@ export default function CredentialTable({ refreshTrigger }) {
         [idLabel]: isTeacherTab || isStaffTab ? row.employeeId : row.rollNumber,
         Name: `${row.firstName} ${row.lastName}`,
         ...(isStaffTab ? { Role: staffRoleLabel(row) } : {}),
-        "Login Alias": row.userId?.email || "",
+        "Login ID": row.loginId || row.userId?.email || "",
         "Contact Email": row.contactEmail || row.parentEmail || "",
         "Temporary Password": row.temporaryPassword || row.tempPassword || "",
       }));
@@ -295,7 +304,7 @@ export default function CredentialTable({ refreshTrigger }) {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         {/* Tabs */}
         <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl w-full sm:w-fit">
-          <button
+          {canSeePeople && (<button
             type="button"
             onClick={() => setActiveTab("teachers")}
             className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
@@ -306,7 +315,7 @@ export default function CredentialTable({ refreshTrigger }) {
           >
             <Users size={14} />
             Teachers ({teachers.total})
-          </button>
+          </button>)}
           <button
             type="button"
             onClick={() => setActiveTab("students")}
@@ -319,7 +328,7 @@ export default function CredentialTable({ refreshTrigger }) {
             <GraduationCap size={14} />
             Students ({students.total})
           </button>
-          <button
+          {canSeePeople && (<button
             type="button"
             onClick={() => setActiveTab("staff")}
             className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
@@ -330,7 +339,7 @@ export default function CredentialTable({ refreshTrigger }) {
           >
             <Briefcase size={14} />
             Staff ({staff.total})
-          </button>
+          </button>)}
         </div>
 
         {/* Action Controls */}
@@ -419,7 +428,7 @@ export default function CredentialTable({ refreshTrigger }) {
             </TableHeader>
             <TableBody>
               {pagedItems.map((row) => {
-                const alias = row.userId?.email || "—";
+                const alias = row.loginId || row.userId?.email || "—";
                 const contact = row.contactEmail || row.parentEmail || "—";
                 const password =
                   row.temporaryPassword || row.tempPassword || null;
@@ -505,22 +514,48 @@ export default function CredentialTable({ refreshTrigger }) {
                       )}
                     </TableCell>
 
-                    <TableCell className="py-3 px-4 text-right">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() =>
-                          openDeleteModal(
-                            row.slug,
-                            `${row.firstName} ${row.lastName}`,
-                            rowRole
-                          )
-                        }
-                        className="h-8 w-8 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
-                        title={`Delete ${rowRole}`}
-                      >
-                        <Trash2 size={13} />
-                      </Button>
+                    <TableCell className="py-3 px-4 text-right whitespace-nowrap">
+                      {isPrincipal && rowRole !== "student" && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() =>
+                            setPermTarget({
+                              kind: rowRole,
+                              slug: row.slug,
+                              name: `${row.firstName} ${row.lastName}`,
+                              permissions: row.permissions || [],
+                            })
+                          }
+                          className={`h-8 w-8 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 ${
+                            (row.permissions || []).length ? "text-indigo-600" : "text-slate-400"
+                          }`}
+                          title={
+                            (row.permissions || []).length
+                              ? `Extra authorities (${row.permissions.length})`
+                              : "Give extra authorities"
+                          }
+                        >
+                          <ShieldCheck size={14} />
+                        </Button>
+                      )}
+                      {isPrincipal && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() =>
+                            openDeleteModal(
+                              row.slug,
+                              `${row.firstName} ${row.lastName}`,
+                              rowRole
+                            )
+                          }
+                          className="h-8 w-8 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
+                          title={`Delete ${rowRole}`}
+                        >
+                          <Trash2 size={13} />
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 );
@@ -539,6 +574,8 @@ export default function CredentialTable({ refreshTrigger }) {
           />
         )}
       </div>
+
+      <PermissionsModal target={permTarget} onClose={() => setPermTarget(null)} onSaved={fetchAccounts} />
 
       <ConfirmDeleteModal
         open={!!pendingDelete}

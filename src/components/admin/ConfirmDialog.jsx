@@ -37,6 +37,9 @@ export default function ConfirmDialog({
   const canConfirm = !requireText || typed.trim().toLowerCase() === String(requireText).toLowerCase();
 
   const run = async () => {
+    // The dialog stays mounted while it animates out; ignore clicks then, so
+    // callers never run with their (already cleared) target state.
+    if (!open || busy) return;
     setBusy(true);
     setError(null);
     try {

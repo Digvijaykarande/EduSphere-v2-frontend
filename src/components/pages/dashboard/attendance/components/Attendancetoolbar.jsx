@@ -11,95 +11,27 @@ import {
   Check,
 } from "lucide-react";
 import { PERIODS } from "@/store/attendance.utils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 // ----------------------------------------------------------------------
 // Reusable Modern Select Component
 // ----------------------------------------------------------------------
 function ModernSelect({ value, options, onChange, icon: Icon, placeholder }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useRef(null);
-
-  // Close dropdown on outside click
-  useEffect(() => {
-    function handleClickOutside(event) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setIsOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  const selectedLabel =
-    options.find((opt) => opt.value === value)?.label || placeholder;
-
   return (
-    <div className="relative w-full" ref={dropdownRef}>
-      <button
-        type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-      >
-        <div className="flex items-center gap-2 overflow-hidden">
-          {Icon && (
-            <Icon
-              size={16}
-              className="text-slate-400 dark:text-slate-500 shrink-0"
-            />
-          )}
-          <span className="text-sm font-semibold text-slate-700 dark:text-slate-200 truncate">
-            {selectedLabel}
-          </span>
-        </div>
-        <ChevronDown
-          size={14}
-          className={`text-slate-400 transition-transform duration-200 shrink-0 ${isOpen ? "rotate-180" : ""}`}
-        />
-      </button>
-
-      <AnimatePresence>
-        {isOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: 5, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 5, scale: 0.95 }}
-            transition={{ duration: 0.15, ease: "easeOut" }}
-            className="absolute top-[calc(100%+8px)] left-0 w-full min-w-[220px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl p-1.5 z-50 overflow-hidden"
-          >
-            <div className="max-h-60 overflow-y-auto no-scrollbar space-y-0.5">
-              {options.length === 0 && (
-                <p className="px-3 py-2 text-xs text-slate-400">No options available</p>
-              )}
-              {options.map((option) => {
-                const isSelected = value === option.value;
-                return (
-                  <button
-                    key={option.value}
-                    onClick={() => {
-                      onChange(option.value);
-                      setIsOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                      isSelected
-                        ? "bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-400"
-                        : "text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700/50"
-                    }`}
-                  >
-                    <span className="truncate">{option.label}</span>
-                    {isSelected && (
-                      <Check
-                        size={14}
-                        className="text-indigo-600 dark:text-indigo-400 shrink-0"
-                      />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+    <Select value={value || undefined} onValueChange={onChange} items={options.map((o) => ({ value: o.value, label: o.label }))}>
+      <SelectTrigger className="h-11 w-full rounded-xl bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-sm font-semibold px-3.5">
+        {Icon ? <Icon size={16} className="text-slate-400 dark:text-slate-500 shrink-0" /> : null}
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {options.length === 0 ? <p className="px-3 py-2 text-xs text-slate-400">No options available</p> : null}
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 

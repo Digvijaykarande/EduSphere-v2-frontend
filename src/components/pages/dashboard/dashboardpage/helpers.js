@@ -33,6 +33,7 @@ export const ROLE_LABEL = {
   SCHOOL: "Principal",
   TEACHER: "Teacher",
   STUDENT: "Student",
+  STAFF: "Staff",
 };
 
 /* ---------------------------- animation ---------------------------- */

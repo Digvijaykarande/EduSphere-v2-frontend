@@ -3,15 +3,6 @@
 import React from "react";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
 
-const FALLBACK_DATA = [
-  { name: "Mon", rate: 94 },
-  { name: "Tue", rate: 96 },
-  { name: "Wed", rate: 92 },
-  { name: "Thu", rate: 97 },
-  { name: "Fri", rate: 95 },
-  { name: "Sat", rate: 85 },
-];
-
 // Backend trend rows look like { date: "2026-08-10T00:00:00.000Z", total,
 // present, attendancePct }. Map to recharts' { name, rate } shape here so
 // the chart component itself stays presentation-only.
@@ -23,7 +14,14 @@ function toChartSeries(rows) {
 }
 
 export default function AttendanceChart({ data }) {
-  const series = data && data.length > 0 ? toChartSeries(data) : FALLBACK_DATA;
+  if (!data || data.length === 0) {
+    return (
+      <div className="flex h-64 w-full items-center justify-center text-sm text-slate-400">
+        No attendance has been recorded yet.
+      </div>
+    );
+  }
+  const series = toChartSeries(data);
 
   return (
     <div className="h-64 w-full">

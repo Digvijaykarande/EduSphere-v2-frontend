@@ -15,7 +15,6 @@ import { api } from "@/lib/api";
 
 const emptyForm = () => ({
   schoolName: "",
-  schoolCode: "",
   emailDomain: "",
   institutionType: "SCHOOL",
   phone: "",
@@ -52,6 +51,22 @@ export default function CreateSchoolModal({ open, onClose, onCreated, catalog, d
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
+  // Live preview of the auto-generated short code (TYPE-INITIALS-SEQ).
+  const [codePreview, setCodePreview] = useState("");
+  useEffect(() => {
+    if (!open || form.schoolName.trim().length < 3) {
+      setCodePreview("");
+      return undefined;
+    }
+    const t = setTimeout(() => {
+      api
+        .previewAdminSchoolCode({ name: form.schoolName, type: form.institutionType })
+        .then((r) => setCodePreview(r.data.code))
+        .catch(() => setCodePreview(""));
+    }, 350);
+    return () => clearTimeout(t);
+  }, [open, form.schoolName, form.institutionType]);
+
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
@@ -59,7 +74,6 @@ export default function CreateSchoolModal({ open, onClose, onCreated, catalog, d
     try {
       const res = await api.createAdminSchool({
         schoolName: form.schoolName,
-        schoolCode: form.schoolCode,
         emailDomain: form.emailDomain,
         institutionType: form.institutionType,
         phone: form.phone || undefined,
@@ -111,8 +125,8 @@ export default function CreateSchoolModal({ open, onClose, onCreated, catalog, d
                     ))}
                   </NativeSelect>
                 </Field>
-                <Field label="Short code" required hint="Unique, e.g. GWH01">
-                  <Input value={form.schoolCode} onChange={set("schoolCode")} placeholder="GWH01" required maxLength={20} />
+                <Field label="Short code" hint="Generated automatically: TYPE-INITIALS-NUMBER. Used for staff IDs and as the delete-confirmation word.">
+                  <Input value={codePreview || "Auto-generated"} readOnly disabled className="font-mono" />
                 </Field>
                 <Field label="Email domain" required hint="Used for login IDs, e.g. greenwood.edu" className="sm:col-span-2">
                   <Input value={form.emailDomain} onChange={set("emailDomain")} placeholder="greenwood.edu" required />
