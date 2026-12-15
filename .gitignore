@@ -1,16 +1,22 @@
+# Dependencies
+node_modules/
 
-# dependencies
-/node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
-.env
+# Next.js
+.next/
+out/
 
-# secrets
+# Production
+build/
+dist/
+
+# Environment variables
 .env
 .env.*
 !.env.example
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db

@@ -1,6 +1,0 @@
-{
-  "version": 3,
-  "sources": [],
-  "sections": [
-    {"offset": {"line": 4, "column": 0}, "map": {"version":3,"sources":["file:///D:/Edusphare-OG/frontend/src/app/dashboard/loading.jsx"],"sourcesContent":["export default function DashboardLoading() {\n  return (\n    <div className=\"flex h-[60vh] items-center justify-center\">\n      <div className=\"flex flex-col items-center gap-3\">\n        <div className=\"h-8 w-8 border-2 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin\" />\n        <span className=\"text-xs font-medium text-slate-500\">Loading…</span>\n      </div>\n    </div>\n  );\n}"],"names":["DashboardLoading","className"],"mappings":";;;;;;AAAe,SAASA;IACtB,qBACE,8OAAC;QAAIC,WAAU;kBACb,cAAA,8OAAC;YAAIA,WAAU;;8BACb,8OAAC;oBAAIA,WAAU;;;;;;8BACf,8OAAC;oBAAKA,WAAU;8BAAqC;;;;;;;;;;;;;;;;;AAI7D"}}]
-}
